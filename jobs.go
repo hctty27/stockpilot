@@ -60,7 +60,7 @@ func (a *App) run(jobs []Report) {
 			r.Company=collectCompanyContext(ctx,r.Stock.Code)
 			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}
-			r.News,e=fetchNews(ctx,r.Stock,runtime.TavilyKey)
+			r.News,_,e=searchNews(ctx,r.Stock,runtime)
 			if e!=nil {r.Warning=appendWarning(r.Warning,e.Error())}
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()

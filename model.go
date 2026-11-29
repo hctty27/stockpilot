@@ -33,6 +33,8 @@ type News struct {
 	Title   string `json:"title"`
 	URL     string `json:"url"`
 	Content string `json:"content"`
+	Provider string `json:"provider,omitempty"`
+	Date string `json:"date,omitempty"`
 }
 type Report struct {
 	ID         string     `json:"id"`

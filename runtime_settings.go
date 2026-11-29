@@ -17,22 +17,24 @@ type RuntimeConfig struct {
  TavilyKey string `json:"tavily_key"`
  TelegramToken string `json:"telegram_token"`
  TelegramChat string `json:"telegram_chat"`
+ BraveKey string `json:"brave_key,omitempty"`
 }
 var botTokenPattern=regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 var chatPattern=regexp.MustCompile(`^(-?[0-9]+|@[A-Za-z0-9_]+)$`)
 func (a *App) runtimeLocked() RuntimeConfig {
  if a.state.Runtime!=nil{return *a.state.Runtime}
- return RuntimeConfig{os.Getenv("SCHEDULE_ENABLED")=="true",env("SCHEDULE_TIME","08:00"),os.Getenv("TAVILY_API_KEY"),os.Getenv("TELEGRAM_BOT_TOKEN"),os.Getenv("TELEGRAM_CHAT_ID")}
+ return RuntimeConfig{ScheduleEnabled:os.Getenv("SCHEDULE_ENABLED")=="true",ScheduleTime:env("SCHEDULE_TIME","08:00"),TavilyKey:os.Getenv("TAVILY_API_KEY"),TelegramToken:os.Getenv("TELEGRAM_BOT_TOKEN"),TelegramChat:os.Getenv("TELEGRAM_CHAT_ID"),BraveKey:os.Getenv("BRAVE_API_KEY")}
 }
 func (c RuntimeConfig) validate()error{
  if t,e:=time.Parse("15:04",c.ScheduleTime);e!=nil||t.Format("15:04")!=c.ScheduleTime{return errors.New("定时分析时间必须为 HH:MM")}
+ if len(c.BraveKey)>4096||strings.ContainsAny(c.BraveKey,"\r\n"){return errors.New("Brave 密钥格式错误")}
  if len(c.TavilyKey)>4096||strings.ContainsAny(c.TavilyKey,"\r\n"){return errors.New("新闻密钥格式错误")}
  if (c.TelegramToken=="")!=(c.TelegramChat==""){return errors.New("Telegram Token 和 Chat ID 必须同时配置或清空")}
  if c.TelegramToken!=""&&(!botTokenPattern.MatchString(c.TelegramToken)||len(c.TelegramToken)>256||!chatPattern.MatchString(c.TelegramChat)||len(c.TelegramChat)>100){return errors.New("Telegram Token 或 Chat ID 格式错误")}
  return nil
 }
 func runtimePublic(c RuntimeConfig)map[string]any{
- return map[string]any{"schedule_enabled":c.ScheduleEnabled,"schedule_time":c.ScheduleTime,"has_tavily_key":c.TavilyKey!="","has_telegram_token":c.TelegramToken!="","telegram_chat":c.TelegramChat,"telegram_configured":c.TelegramToken!=""&&c.TelegramChat!=""}
+ return map[string]any{"schedule_enabled":c.ScheduleEnabled,"schedule_time":c.ScheduleTime,"has_tavily_key":c.TavilyKey!="","has_brave_key":c.BraveKey!="","has_telegram_token":c.TelegramToken!="","telegram_chat":c.TelegramChat,"telegram_configured":c.TelegramToken!=""&&c.TelegramChat!=""}
 }
 func sendTelegram(ctx context.Context,c RuntimeConfig,msg string)error{
  if !botTokenPattern.MatchString(c.TelegramToken)||!chatPattern.MatchString(c.TelegramChat){return errors.New("请配置有效 Telegram 凭据")}
@@ -50,6 +52,7 @@ func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
    ScheduleEnabled bool `json:"schedule_enabled"`
    ScheduleTime string `json:"schedule_time"`
    TavilyKey *string `json:"tavily_key"`
+   BraveKey *string `json:"brave_key"`
    TelegramToken *string `json:"telegram_token"`
    TelegramChat string `json:"telegram_chat"`
   }
@@ -58,6 +61,7 @@ func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
   if a.busy{fail(w,409,"分析执行期间不能修改设置");return}
   c:=a.runtimeLocked();c.ScheduleEnabled=input.ScheduleEnabled;c.ScheduleTime=strings.TrimSpace(input.ScheduleTime);c.TelegramChat=strings.TrimSpace(input.TelegramChat)
   if input.TavilyKey!=nil{c.TavilyKey=strings.TrimSpace(*input.TavilyKey)}
+  if input.BraveKey!=nil{c.BraveKey=strings.TrimSpace(*input.BraveKey)}
   if input.TelegramToken!=nil{c.TelegramToken=strings.TrimSpace(*input.TelegramToken)}
   if e:=c.validate();e!=nil{fail(w,400,e.Error());return}
   old:=a.state.Runtime;a.state.Runtime=&c
@@ -69,8 +73,10 @@ func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
   ctx,cancel:=context.WithTimeout(r.Context(),20*time.Second);defer cancel()
   var e error
   if strings.HasSuffix(r.URL.Path,"test-news"){
-   if c.TavilyKey==""{fail(w,400,"请先保存新闻密钥");return}
-   _,e=fetchNews(ctx,Stock{Code:"600000",Name:"浦发银行"},c.TavilyKey)
+   if c.TavilyKey==""&&c.BraveKey==""{fail(w,400,"请先保存新闻密钥");return}
+   _,source,err:=searchNews(ctx,Stock{Code:"600000",Name:"浦发银行"},c)
+   if err!=nil{fail(w,502,"新闻接口测试失败，请检查配置和网络");return}
+   write(w,200,map[string]string{"source":source});return
   }else{e=sendTelegram(ctx,c,"StockPilot 测试通知：Telegram 推送配置成功。")}
   if e!=nil{fail(w,502,"外部接口测试失败，请检查配置和网络");return}
   write(w,200,map[string]bool{"ok":true})
