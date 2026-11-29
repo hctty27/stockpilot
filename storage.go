@@ -7,6 +7,7 @@ import (
  "fmt"
  "os"
  "path/filepath"
+ "strings"
 
  _ "modernc.org/sqlite"
 )
@@ -86,22 +87,34 @@ func saveState(db *sql.DB,s State)error{
  tx,e:=db.Begin()
  if e!=nil{return e}
  defer tx.Rollback()
- // Small bounded single-user snapshot; all rows and settings change atomically.
- for _,q:=range []string{"DELETE FROM stocks","DELETE FROM reports"}{
-  if _,e=tx.Exec(q);e!=nil{return e}
- }
+ // Preserve rows that have not changed; reject duplicate identifiers before writing.
+ stockIDs:=make([]string,0,len(s.Stocks));seen:=map[string]bool{}
+ for _,v:=range s.Stocks{if seen[v.Code]{return errors.New("duplicate stock code")};seen[v.Code]=true;stockIDs=append(stockIDs,v.Code)}
+ reportIDs:=make([]string,0,len(s.Reports));seen=map[string]bool{}
+ for _,v:=range s.Reports{if seen[v.ID]{return errors.New("duplicate report ID")};seen[v.ID]=true;reportIDs=append(reportIDs,v.ID)}
+ if e=deleteMissing(tx,"stocks","code",stockIDs);e!=nil{return e}
+ if e=deleteMissing(tx,"reports","id",reportIDs);e!=nil{return e}
  for i,v:=range s.Stocks{
-  if _,e=tx.Exec("INSERT INTO stocks(code,name,ordinal) VALUES(?,?,?)",v.Code,v.Name,i);e!=nil{return e}
+  if _,e=tx.Exec("INSERT INTO stocks(code,name,ordinal) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET name=excluded.name,ordinal=excluded.ordinal WHERE stocks.name IS NOT excluded.name OR stocks.ordinal IS NOT excluded.ordinal",v.Code,v.Name,i);e!=nil{return e}
  }
  for i,v:=range s.Reports{
   b,e:=json.Marshal(v);if e!=nil{return e}
-  if _,e=tx.Exec("INSERT INTO reports(id,ordinal,payload) VALUES(?,?,?)",v.ID,i,b);e!=nil{return e}
+  if _,e=tx.Exec("INSERT INTO reports(id,ordinal,payload) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET ordinal=excluded.ordinal,payload=excluded.payload WHERE reports.ordinal IS NOT excluded.ordinal OR reports.payload IS NOT excluded.payload",v.ID,i,b);e!=nil{return e}
  }
  b,e:=json.Marshal(s.AI);if e!=nil{return e}
  runtime,e:=json.Marshal(s.Runtime);if e!=nil{return e}
  for key,val:=range map[string][]byte{"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b,"runtime":runtime}{
-  if _,e=tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,val);e!=nil{return e}
+  if _,e=tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE settings.value IS NOT excluded.value",key,val);e!=nil{return e}
  }
  return tx.Commit()
 }
 func (a *App) save()error{return saveState(a.db,a.state)}
+
+func deleteMissing(tx *sql.Tx,table,column string,ids []string)error{
+ // Callers use only fixed internal table and column identifiers.
+ if len(ids)==0{_,e:=tx.Exec("DELETE FROM "+table);return e}
+ placeholders:=make([]string,len(ids));args:=make([]any,len(ids))
+ for i,id:=range ids{placeholders[i]="?";args[i]=id}
+ _,e:=tx.Exec("DELETE FROM "+table+" WHERE "+column+" NOT IN ("+strings.Join(placeholders,",")+")",args...)
+ return e
+}

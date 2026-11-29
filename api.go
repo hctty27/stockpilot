@@ -24,7 +24,11 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		write(w, 200, map[string]any{"stocks": a.state.Stocks, "reports": a.state.Reports, "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": a.runtimeLocked().TavilyKey != ""})
+		write(w, 200, map[string]any{"stocks": a.state.Stocks, "reports": summarizeReports(a.state.Reports), "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": a.runtimeLocked().TavilyKey != ""})
+	case r.Method=="GET" && strings.HasPrefix(r.URL.Path,"/api/reports/"):
+		id:=strings.TrimPrefix(r.URL.Path,"/api/reports/")
+		for _,report:=range a.state.Reports{if report.ID==id{write(w,200,report);return}}
+		fail(w,404,"报告不存在")
 	case r.Method == "POST" && r.URL.Path == "/api/stocks":
 		var s Stock
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || !codeRE.MatchString(s.Code) || len([]rune(s.Name)) > 40 {
