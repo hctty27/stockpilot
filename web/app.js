@@ -22,8 +22,8 @@ function drawChart(all){
  svg.onpointermove=e=>{const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const ctm=svg.getScreenCTM();if(!ctm)return;const p=point.matrixTransform(ctm.inverse()),i=Math.max(0,Math.min(bars.length-1,Math.floor((p.x-left)/step)));cursor.setAttribute('x1',px(i));cursor.setAttribute('x2',px(i));cursor.setAttribute('visibility','visible');info(i)};
  svg.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');info(bars.length-1)};
 }
-const pages={evaluation:['历史验证','追踪报告完成后实际走势与规则表现。'],monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
-function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation'].includes(page);$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
+const pages={ledger:['交易流水','手动记录成交、成本及已实现盈亏。'],evaluation:['历史验证','追踪报告完成后实际走势与规则表现。'],monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
+function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation','ledger'].includes(page);$('ledger').hidden=page!=='ledger';if(page==='ledger')refreshLedger();$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation','ledger'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
 function setTheme(theme){document.documentElement.dataset.theme=theme;$('theme').textContent=theme==='light'?'深色模式':'浅色模式';try{localStorage.setItem('stockpilot-theme',theme)}catch{}}
 let initial='dark';try{initial=localStorage.getItem('stockpilot-theme')||'dark'}catch{}setTheme(initial==='light'?'light':'dark');$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 $('reportSearch').oninput=()=>{selected=null;reportPage=1;render()};$('reportFilter').onchange=()=>{selected=null;reportPage=1;render()};$('prevPage').onclick=()=>{reportPage--;selected=null;render()};$('nextPage').onclick=()=>{reportPage++;selected=null;render()};document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.range);document.querySelectorAll('[data-range]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));if(detailData&&detailData.id===selected)show(detailData)});window.addEventListener('hashchange',route);route();
@@ -127,7 +127,7 @@ function appendPositionMetrics(root,values){const grid=el('div',null,'numbers');
 function renderPortfolio(){
  const p=state.portfolio||{rows:[],total_cost_cny:0,quoted_count:0},rows=p.rows||[],totals=$('portfolioTotals'),root=$('portfolioRows');
  totals.replaceChildren();root.replaceChildren();
- for(const [label,val] of [['记录总成本',positionMoney(p.total_cost_cny)],['有报价持仓市值',p.quoted_count?positionMoney(p.quoted_value_cny):'—'],['有报价持仓浮盈亏',p.quoted_count?positionMoney(p.quoted_profit_cny):'—'],['报价覆盖',p.quoted_count+'/'+rows.length]]){const d=el('div');d.append(el('small',label),el('strong',val));totals.append(d)}
+ for(const [label,val] of [['记录总成本',positionMoney(p.total_cost_cny)],['有报价持仓市值',p.quoted_count?positionMoney(p.quoted_value_cny):'—'],['有报价持仓浮盈亏',p.quoted_count?positionMoney(p.quoted_profit_cny):'—'],['报价覆盖',p.quoted_count+'/'+rows.length],['流水已实现盈亏',p.ledger_count?positionMoney(p.realized_fen/100):'—'],['最大持仓市值占比',p.largest_weight_pct==null?'报价不完整':p.largest_weight_pct.toFixed(2)+'%']]){const d=el('div');d.append(el('small',label),el('strong',val));totals.append(d)}
  const select=$('positionCode'),old=select.value;select.replaceChildren();
  for(const s of state.stocks||[]){const o=el('option',s.name+' · '+s.code);o.value=s.code;select.append(o)}
  if([...select.options].some(o=>o.value===old))select.value=old;
@@ -135,8 +135,8 @@ function renderPortfolio(){
  if(!rows.length)root.append(el('p','暂无持仓，先添加自选股，再记录持股数量和成本。','muted'));
  for(const row of rows){const v=row.snapshot,s=row.stock,div=el('div',null,'position-row');
   const head=el('div',null,'flex');head.append(el('b',s.name+' · '+s.code));
-  const acts=el('div',null,'actions'),edit=el('button','编辑');edit.type='button';edit.onclick=()=>{select.value=s.code;fillPosition()};acts.append(edit,button('清除',()=>confirm('清除 '+s.name+' 的持仓记录？历史报告仍保留。')?api('positions/'+s.code,'DELETE'):Promise.resolve()));head.append(acts);div.append(head);
-  appendPositionMetrics(div,[['股数',String(v.position.shares)],['成本价',positionMoney(v.position.cost_price)],['参考现价',positionMoney(v.price)],['参考市值',positionMoney(v.market_value_cny)],['浮动盈亏',positionMoney(v.profit_cny)],['浮动盈亏率',v.profit_pct==null?'—':v.profit_pct.toFixed(2)+'%']]);
+  const acts=el('div',null,'actions'),edit=el('button','编辑');edit.type='button';edit.onclick=()=>{select.value=s.code;fillPosition()};if(row.ledger_managed){const link=el('a','流水管理');link.href='#ledger';acts.append(link)}else{acts.append(edit,button('清除',()=>confirm('清除 '+s.name+' 的持仓记录？历史报告仍保留。')?api('positions/'+s.code,'DELETE'):Promise.resolve()))}head.append(acts);div.append(head);
+  appendPositionMetrics(div,[['市值占比',row.weight_pct==null?'—':row.weight_pct.toFixed(2)+'%'],['股数',String(v.position.shares)],['成本价',positionMoney(v.position.cost_price)],['参考现价',positionMoney(v.price)],['参考市值',positionMoney(v.market_value_cny)],['浮动盈亏',positionMoney(v.profit_cny)],['浮动盈亏率',v.profit_pct==null?'—':v.profit_pct.toFixed(2)+'%']]);
   div.append(el('p',v.price==null?'暂无未复权快照，请分析该股票':(v.quote_source||'行情快照')+' · '+(v.quote_as_of?'行情时间 '+v.quote_as_of:'行情时间未提供')+(v.collected_at?' · 采集 '+new Date(v.collected_at).toLocaleString('zh-CN'):''),'muted'));root.append(div);
  }
 }
@@ -189,3 +189,39 @@ async function refreshEvaluation(config=false){
 $('evaluationForm').onsubmit=async e=>{e.preventDefault();try{await api('evaluation','PUT',{auto:$('evaluationAuto').checked});$('evaluationMessage').textContent='已保存';await refreshEvaluation()}catch(e){$('evaluationMessage').textContent=e.message}};
 $('evaluateNow').onclick=async()=>{const b=$('evaluateNow');b.disabled=true;try{await api('evaluation/run','POST',{});$('evaluationMessage').textContent='验证任务已提交';await refreshEvaluation()}catch(e){$('evaluationMessage').textContent=e.message;b.disabled=false}};
 setInterval(()=>{if(page==='evaluation'&&!document.hidden)refreshEvaluation()},15000);
+
+let ledgerRows=[],tradePending=null,ledgerSeq=0;
+function ledgerSelected(){return ledgerRows.find(x=>x.stock.code===$('ledgerCode').value)}
+function cnDay(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+async function refreshLedger(){
+ const seq=++ledgerSeq;
+ try{
+  const rows=await api('ledger');if(page!=='ledger'||seq!==ledgerSeq)return;
+  ledgerRows=rows;const select=$('ledgerCode'),old=select.value;select.replaceChildren();
+  for(const v of rows){const o=el('option',v.stock.name+' · '+v.stock.code);o.value=v.stock.code;select.append(o)}
+  if(rows.some(v=>v.stock.code===old))select.value=old;
+  renderLedger();
+ }catch(e){if(page==='ledger'&&seq===ledgerSeq)$('ledgerMessage').textContent=e.message}
+}
+function renderLedger(){
+ const v=ledgerSelected(),info=$('ledgerInfo'),root=$('tradeRows');info.replaceChildren();root.replaceChildren();
+ $('ledgerInit').hidden=!v;$('tradeForm').hidden=!v?.ledger;$('ledgerAI').checked=!!(v?.ledger?.include_in_ai??v?.manual?.include_in_ai);
+ if(!v){info.append(el('p','请先添加自选股','muted'));return}
+ if(!v.ledger){info.append(el('p',v.manual?'期初将采用当前手动持仓 '+v.manual.shares+' 股、成本 '+positionMoney(v.manual.cost_price)+'。请确认它代表首笔流水之前的持仓。':'尚无账本，将从零股开始。','muted'));return}
+ const b=v.balance,l=v.ledger;
+ appendPositionMetrics(info,[['当前股数',String(b.shares)],['剩余成本',positionMoney(b.cost_fen/100)],['已实现盈亏',positionMoney(b.realized_fen/100)],['累计登记费用',positionMoney(b.fees_fen/100)]]);
+ info.append(el('p','期初 '+l.opening_shares+' 股 · '+positionMoney(l.opening_cost_fen/100)+'；历史已实现盈亏不含期初之前的成交。','muted'));
+ $('tradeDay').max=cnDay();$('tradeDay').min=l.trades?.at(-1)?.day||'';
+ if(!$('tradeDay').value)$('tradeDay').value=cnDay();
+ for(const [i,t] of [...(l.trades||[])].reverse().entries()){
+  const row=el('div',null,'position-row');row.append(el('b',t.day+' · '+(t.side==='buy'?'买入':'卖出')+' '+t.shares+' 股'),el('p','成交价 '+positionMoney(t.price_fen/100)+' · 费用 '+positionMoney(t.fee_fen/100),'muted'));
+  if(i===0){const undo=el('button','撤销最后一条');undo.type='button';undo.onclick=async()=>{if(!confirm('撤销该笔流水并重新计算持仓？'))return;undo.disabled=true;try{await api('ledger/'+v.stock.code+'?id='+encodeURIComponent(t.id),'DELETE');await refreshLedger();await load()}catch(e){$('ledgerMessage').textContent=e.message;undo.disabled=false}};row.append(undo)}
+  root.append(row)
+ }
+}
+$('ledgerCode').onchange=()=>{renderLedger()};
+$('ledgerInit').onsubmit=async e=>{e.preventDefault();const v=ledgerSelected();if(!v)return;if(!v.ledger&&!confirm('确认建立账本？已有手动持仓将作为期初，之后由流水计算，暂不支持退出账本。'))return;const b=e.target.querySelector('button');b.disabled=true;try{await api('ledger/'+v.stock.code,'PUT',{confirm_opening:!v.ledger,include_in_ai:$('ledgerAI').checked});$('ledgerMessage').textContent='已保存';await refreshLedger();await load()}catch(e){$('ledgerMessage').textContent=e.message}finally{b.disabled=false}};
+$('tradeForm').onsubmit=async e=>{e.preventDefault();const v=ledgerSelected();if(!v?.ledger)return;const data={day:$('tradeDay').value,side:$('tradeSide').value,shares:Number($('tradeShares').value),price_fen:Math.round(Number($('tradePrice').value)*100),fee_fen:Math.round(Number($('tradeFee').value)*100)};
+ const fingerprint=JSON.stringify([v.stock.code,data]);if(tradePending?.fingerprint!==fingerprint){const bytes=crypto.getRandomValues(new Uint8Array(16));tradePending={fingerprint,id:Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')}};data.id=tradePending.id;
+ const b=e.target.querySelector('button');b.disabled=true;try{await api('ledger/'+v.stock.code,'POST',data);tradePending=null;$('tradeShares').value='';$('tradePrice').value='';$('tradeFee').value='0';$('ledgerMessage').textContent='已登记';await refreshLedger();await load()}catch(e){$('ledgerMessage').textContent=e.message}finally{b.disabled=false}
+};

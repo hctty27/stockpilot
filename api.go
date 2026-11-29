@@ -22,6 +22,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path,"/api/settings/runtime") { a.runtimeSettings(w,r);return }
 	if r.Method=="GET"&&r.URL.Path=="/api/stocks/search"{a.stockSearch(w,r);return}
 	if strings.HasPrefix(r.URL.Path,"/api/positions/"){a.positionAPI(w,r);return}
+	if r.URL.Path=="/api/ledger"||strings.HasPrefix(r.URL.Path,"/api/ledger/"){a.ledgerAPI(w,r);return}
 	if r.URL.Path=="/api/monitor"||r.URL.Path=="/api/monitor/review"{a.monitorAPI(w,r);return}
 	if r.URL.Path=="/api/evaluation"||r.URL.Path=="/api/evaluation/run"{a.evaluationAPI(w,r);return}
 	a.mu.Lock()
@@ -61,6 +62,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		write(w, 201, s)
 	case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/api/stocks/"):
 		code := strings.TrimPrefix(r.URL.Path, "/api/stocks/")
+		if _,ok:=a.state.Ledgers[code];ok{fail(w,409,"该股票存在交易账本，为保留历史暂不支持移除");return}
 		if _,ok:=a.state.Positions[code];ok{fail(w,409,"请先清除该股票的持仓记录");return}
 		old := append([]Stock(nil), a.state.Stocks...)
 		for i, s := range a.state.Stocks {

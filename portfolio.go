@@ -44,6 +44,8 @@ func positionSnapshot(p Position,m *MarketContext)*PositionSnapshot{
 type PortfolioRow struct {
  Stock Stock `json:"stock"`
  Snapshot *PositionSnapshot `json:"snapshot"`
+ LedgerManaged bool `json:"ledger_managed"`
+ Weight *float64 `json:"weight_pct,omitempty"`
 }
 type PortfolioSummary struct {
  Rows []PortfolioRow `json:"rows"`
@@ -52,18 +54,23 @@ type PortfolioSummary struct {
  QuotedValue float64 `json:"quoted_value_cny"`
  QuotedProfit float64 `json:"quoted_profit_cny"`
  QuotedCount int `json:"quoted_count"`
+ RealizedFen int64 `json:"realized_fen"`
+ LedgerCount int `json:"ledger_count"`
+ LargestWeight *float64 `json:"largest_weight_pct,omitempty"`
 }
 func summarizePortfolio(s State)PortfolioSummary{
  out:=PortfolioSummary{Rows:[]PortfolioRow{}}
  for _,stock:=range s.Stocks{
+  l,managed:=s.Ledgers[stock.Code];if managed{if b,e:=replayLedger(l);e==nil{out.LedgerCount++;out.RealizedFen+=b.RealizedFen}}
   p,ok:=s.Positions[stock.Code];if !ok||!p.valid(){continue}
   var market *MarketContext
   for _,r:=range s.Reports{
    if r.Stock.Code==stock.Code&&r.Market!=nil&&r.Market.Quote!=nil&&validSignal(r.Market.Quote.Price)&&*r.Market.Quote.Price>0{market=r.Market;break}
   }
-  v:=positionSnapshot(p,market);out.Rows=append(out.Rows,PortfolioRow{Stock:stock,Snapshot:v});out.TotalCost+=v.CostTotal
+  v:=positionSnapshot(p,market);out.Rows=append(out.Rows,PortfolioRow{Stock:stock,Snapshot:v,LedgerManaged:managed});out.TotalCost+=v.CostTotal
   if v.MarketValue!=nil{out.QuotedCount++;out.QuotedCost+=v.CostTotal;out.QuotedValue+=*v.MarketValue;out.QuotedProfit+=*v.Profit}
  }
+ if len(out.Rows)>0&&out.QuotedCount==len(out.Rows)&&out.QuotedValue>0{largest:=0.;for j:=range out.Rows{weight:=100*(*out.Rows[j].Snapshot.MarketValue)/out.QuotedValue;out.Rows[j].Weight=&weight;if weight>largest{largest=weight}};out.LargestWeight=&largest}
  return out
 }
 func(a *App)positionAPI(w http.ResponseWriter,r *http.Request){
@@ -72,6 +79,7 @@ func(a *App)positionAPI(w http.ResponseWriter,r *http.Request){
  a.mu.Lock();defer a.mu.Unlock()
  found:=false;for _,s:=range a.state.Stocks{if s.Code==code{found=true;break}}
  if !found{fail(w,404,"请先添加自选股");return}
+ if _,ok:=a.state.Ledgers[code];ok{fail(w,409,"该持仓由交易流水管理，请在交易流水页面修改");return}
  old,exists:=a.state.Positions[code]
  switch r.Method{
  case http.MethodPut:

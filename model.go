@@ -61,6 +61,7 @@ type State struct {
 	AI *AIConfig `json:"ai,omitempty"`
 	Runtime *RuntimeConfig `json:"runtime,omitempty"`
 	Positions map[string]Position `json:"positions,omitempty"`
+	Ledgers map[string]TradeLedger `json:"ledgers,omitempty"`
 }
 type App struct {
 	mu    sync.Mutex
