@@ -59,7 +59,9 @@ func (a *App) run(jobs []Report) {
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()
 			a.mu.Unlock()
+			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
+			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
 		}
 		cancel()
 		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done"}

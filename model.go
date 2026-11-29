@@ -46,6 +46,8 @@ type Report struct {
 	Indicators Indicators `json:"indicators"`
 	News       []News     `json:"news,omitempty"`
 	Analysis   string     `json:"analysis,omitempty"`
+	Research *ResearchReport `json:"research,omitempty"`
+	Model string `json:"model,omitempty"`
 }
 type State struct {
 	Stocks        []Stock  `json:"stocks"`
