@@ -132,6 +132,7 @@ func fetchLeadingIndustries(ctx context.Context)([]MarketQuote,error){
 	return out,nil
 }
 func collectMarketContext(ctx context.Context,code string)*MarketContext{
+	if cached,ok:=marketContextCache.get(code,time.Now());ok{return cached}
 	ctx,cancel:=context.WithTimeout(ctx,12*time.Second)
 	defer cancel()
 	m:=&MarketContext{Source:"东方财富（非官方公开接口，可能延迟）"}
@@ -146,5 +147,6 @@ func collectMarketContext(ctx context.Context,code string)*MarketContext{
 	for _,v:=range []struct{name string;err error}{{"行情快照/指数",quoteErr},{"资金流向",flowErr},{"行业排名",industryErr}}{
 		if v.err!=nil{m.Warnings=append(m.Warnings,v.name+"不可用："+v.err.Error())}
 	}
+	if len(m.Warnings)==0{marketContextCache.put(code,m,time.Now())}
 	return m
 }

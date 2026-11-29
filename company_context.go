@@ -122,6 +122,7 @@ func fetchAnnouncements(ctx context.Context,code string)([]Announcement,error){
 }
 
 func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
+	if cached,ok:=companyContextCache.get(code,time.Now());ok{return cached}
 	ctx,cancel:=context.WithTimeout(ctx,12*time.Second)
 	defer cancel()
 	c:=&CompanyContext{Source:"东方财富财务数据中心及公告索引（第三方汇总）"}
@@ -134,5 +135,6 @@ func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
 	c.FetchedAt=time.Now()
 	if financeErr!=nil{c.Warnings=append(c.Warnings,"财务指标不可用："+financeErr.Error())}
 	if noticeErr!=nil{c.Warnings=append(c.Warnings,"公司公告不可用："+noticeErr.Error())}
+	if len(c.Warnings)==0{companyContextCache.put(code,c,time.Now())}
 	return c
 }

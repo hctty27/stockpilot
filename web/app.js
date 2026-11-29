@@ -82,3 +82,27 @@ function renderCompanyContext(c){
  }
  for(const w of c.warnings||[])root.append(el('p',w,'muted'));
 }
+
+let stockSearchTimer=null,stockSearchRequest=null,stockSearchSequence=0;
+$('stockQuery').addEventListener('input',()=>{
+ clearTimeout(stockSearchTimer);stockSearchRequest?.abort();const seq=++stockSearchSequence;
+ const q=$('stockQuery').value.trim(),root=$('stockSearchResults'),status=$('stockSearchStatus');
+ root.replaceChildren();status.textContent='';if(!q)return;
+ status.textContent='搜索中…';
+ stockSearchTimer=setTimeout(async()=>{
+  const controller=new AbortController();stockSearchRequest=controller;
+  try{
+   const res=await fetch('/api/stocks/search?q='+encodeURIComponent(q),{headers:{'X-StockPilot':'1'},signal:controller.signal});
+   if(seq!==stockSearchSequence)return;
+   if(res.status===401){location.replace('/login');return}
+   const data=await res.json();if(seq!==stockSearchSequence)return;
+   if(!res.ok)throw Error(data.error||'搜索暂不可用');
+   status.textContent=data.length?'选择结果后点击添加':'未找到股票，可手动添加';
+   for(const s of data){
+    const b=el('button',s.name+' · '+s.code,'stock-search-option');b.type='button';
+    b.onclick=()=>{++stockSearchSequence;stockSearchRequest?.abort();clearTimeout(stockSearchTimer);$('code').value=s.code;$('name').value=s.name;$('stockQuery').value='';root.replaceChildren();status.textContent='已填入，点击添加确认'};
+    root.append(b);
+   }
+  }catch(e){if(seq===stockSearchSequence&&e.name!=='AbortError')status.textContent=e.message+'，也可手动添加'}
+ },350);
+});

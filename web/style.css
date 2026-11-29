@@ -48,3 +48,5 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
 .research-risk h3{color:#d49a38}.research-limits{color:var(--muted)}
 .research-plain{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:700px){.research-grid{grid-template-columns:1fr}}
+
+.stock-search{display:grid;gap:8px;margin:12px 0}.stock-search input{width:100%}.stock-search #stockSearchStatus{margin:0;font-size:12px}.stock-search #stockSearchResults{display:grid;gap:4px}.stock-search-option{text-align:left;width:100%;white-space:normal}

@@ -20,6 +20,7 @@ func fail(w http.ResponseWriter, status int, msg string) {
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }
 	if strings.HasPrefix(r.URL.Path,"/api/settings/runtime") { a.runtimeSettings(w,r);return }
+	if r.Method=="GET"&&r.URL.Path=="/api/stocks/search"{a.stockSearch(w,r);return}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
