@@ -71,7 +71,7 @@ func (a *App) run(jobs []Report) {
 			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
 		}
 		cancel()
-		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done"}
+		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done";completed:=time.Now();r.CompletedAt=&completed}
 		// Save the completed report before sending external notifications.
 		if e=a.updateReport(r);e!=nil {log.Print("save report: ",e);continue}
 		if r.Status=="done" {

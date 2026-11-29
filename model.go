@@ -38,6 +38,7 @@ type Report struct {
 	ID         string     `json:"id"`
 	Stock      Stock      `json:"stock"`
 	Created    time.Time  `json:"created"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	Status     string     `json:"status"`
 	Error      string     `json:"error,omitempty"`
 	Warning    string     `json:"warning,omitempty"`
@@ -72,4 +73,5 @@ type App struct {
 	loginFailures int
 	calendar MarketCalendar
 	reviewMu sync.Mutex
+	evaluationMu sync.Mutex
 }

@@ -23,6 +23,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if r.Method=="GET"&&r.URL.Path=="/api/stocks/search"{a.stockSearch(w,r);return}
 	if strings.HasPrefix(r.URL.Path,"/api/positions/"){a.positionAPI(w,r);return}
 	if r.URL.Path=="/api/monitor"||r.URL.Path=="/api/monitor/review"{a.monitorAPI(w,r);return}
+	if r.URL.Path=="/api/evaluation"||r.URL.Path=="/api/evaluation/run"{a.evaluationAPI(w,r);return}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
