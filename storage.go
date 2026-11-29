@@ -20,7 +20,11 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE TABLE IF NOT EXISTS settings (
  key TEXT PRIMARY KEY, value BLOB NOT NULL
-);`
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);`
 
 func openState(path,legacy string)(*sql.DB,State,error){
  state:=State{Stocks:[]Stock{},Reports:[]Report{}}

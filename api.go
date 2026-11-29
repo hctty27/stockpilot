@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -18,26 +17,6 @@ func write(w http.ResponseWriter, status int, data any) {
 }
 func fail(w http.ResponseWriter, status int, msg string) {
 	write(w, status, map[string]string{"error": msg})
-}
-func (a *App) auth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		u, p, ok := r.BasicAuth()
-		if !ok || u != "admin" || subtle.ConstantTimeCompare([]byte(p), []byte(a.token)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="StockPilot"`)
-			http.Error(w, "Unauthorized", 401)
-			return
-		}
-		if r.Method != "GET" && r.Method != "HEAD" {
-			if r.Header.Get("X-StockPilot") != "1" {
-				fail(w, 403, "请求头无效")
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }

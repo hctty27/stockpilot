@@ -10,7 +10,7 @@ import (
  _ "time/tzdata"
 )
 
-//go:embed web/index.html web/style.css web/app.js
+//go:embed web/index.html web/style.css web/app.js web/login.html web/login.js
 var ui embed.FS
 
 func env(k, d string) string {
@@ -64,6 +64,10 @@ func main() {
 	})
 	root := http.NewServeMux()
 	root.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]bool{"ok": true}) })
+	root.HandleFunc("/login",a.loginPage)
+	root.HandleFunc("/assets/login.js",a.loginScript)
+	root.HandleFunc("/api/auth/login",a.login)
+	root.HandleFunc("/api/auth/logout",a.auth(http.HandlerFunc(a.logout)).ServeHTTP)
 	root.Handle("/", a.auth(mux))
 	go a.schedule()
 	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: root, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}

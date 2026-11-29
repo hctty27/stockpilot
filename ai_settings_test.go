@@ -4,10 +4,10 @@ func TestAISettingsRedaction(t *testing.T){
  a:=testApp(t)
  h:=a.auth(http.HandlerFunc(a.api))
  req:=httptest.NewRequest("PUT","/api/settings/ai",strings.NewReader(`{"base_url":"http://host.docker.internal:8317/v1","model":"custom","api_key":"secret-test-key"}`))
- req.SetBasicAuth("admin","long-password");req.Header.Set("X-StockPilot","1")
+ attachSession(t,a,req);req.Header.Set("X-StockPilot","1")
  w:=httptest.NewRecorder();h.ServeHTTP(w,req)
  if w.Code!=200||strings.Contains(w.Body.String(),"secret-test-key"){t.Fatalf("%d %s",w.Code,w.Body.String())}
- req=httptest.NewRequest("GET","/api/settings/ai",nil);req.SetBasicAuth("admin","long-password")
+ req=httptest.NewRequest("GET","/api/settings/ai",nil);attachSession(t,a,req)
  w=httptest.NewRecorder();h.ServeHTTP(w,req)
  if w.Code!=200||strings.Contains(w.Body.String(),"secret-test-key"){t.Fatalf("%d %s",w.Code,w.Body.String())}
 }

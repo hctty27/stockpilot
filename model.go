@@ -59,4 +59,7 @@ type App struct {
 	db *sql.DB
 	busy  bool
 	token string
+	loginMu sync.Mutex
+	loginWindow time.Time
+	loginFailures int
 }

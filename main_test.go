@@ -25,7 +25,7 @@ func TestAuthAndWatchlist(t *testing.T) {
 	a := testApp(t)
 	h := a.auth(http.HandlerFunc(a.api))
 	r := httptest.NewRequest("POST", "/api/stocks", strings.NewReader(`{"code":"600105","name":"永鼎股份"}`))
-	r.SetBasicAuth("admin", "long-password")
+	attachSession(t,a,r)
 	r.Header.Set("X-StockPilot", "1")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)

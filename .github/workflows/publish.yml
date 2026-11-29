@@ -19,7 +19,7 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: false
-      - run: node --check web/app.js
+      - run: node --check web/app.js && node --check web/login.js
       - run: go vet ./...
       - run: go test -race -count=1 ./...
   publish:
@@ -40,16 +40,17 @@ jobs:
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker build --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" --label "org.opencontainers.image.revision=${GITHUB_SHA}" -t "$image:sha-${GITHUB_SHA:0:12}" -t "$image:latest" .
-          docker run -d --name stockpilot-release-test -p 127.0.0.1:18081:8080 -e ADMIN_PASSWORD=verify-only-test-password "$image:latest"
+          docker run -d --name stockpilot-release-test -p 127.0.0.1:18081:8080 -e ADMIN_PASSWORD=verify-only-test-password -e SESSION_COOKIE_SECURE=false "$image:latest"
           trap 'docker logs stockpilot-release-test || true; docker rm -f stockpilot-release-test || true' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18081/healthz; then break; fi
             sleep 1
           done
           curl -fsS http://127.0.0.1:18081/healthz
-          curl -fsS -u admin:verify-only-test-password http://127.0.0.1:18081/api/state
-          curl -fsS -u admin:verify-only-test-password http://127.0.0.1:18081/assets/app.js >/dev/null
-          curl -fsS -u admin:verify-only-test-password http://127.0.0.1:18081/assets/style.css >/dev/null
+          curl -fsS -c /tmp/stockpilot-cookies -H "X-StockPilot: 1" -H "Content-Type: application/json" -d '{"password":"verify-only-test-password"}' http://127.0.0.1:18081/api/auth/login
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/api/state
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/app.js >/dev/null
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/style.css >/dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/api/state)" = 401
       - name: Publish verified image
         env:

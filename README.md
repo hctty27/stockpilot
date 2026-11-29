@@ -12,11 +12,11 @@ vim .env
 docker compose up -d --build
 ```
 
-访问 `http://127.0.0.1:8081`（服务器上绑定环回）。使用 SSH 隧道 `ssh -L 8081:127.0.0.1:8081 root@服务器IP` 或 HTTPS 反向代理。HTTP Basic Auth 用户名 `admin`、密码 `ADMIN_PASSWORD`；不得通过公网明文 HTTP 使用。CPA 若仅监听 127.0.0.1，需先配置容器可达的安全地址。健康检查 `/healthz`。数据存储于 Docker 命名卷，勿使用 `down -v`，定期备份 `state.json`。
+访问 `http://127.0.0.1:8081`（服务器上绑定环回）。使用 SSH 隧道 `ssh -L 8081:127.0.0.1:8081 root@服务器IP` 或 HTTPS 反向代理。网页登录使用 `ADMIN_PASSWORD`；不得通过公网明文 HTTP 使用。CPA 若仅监听 127.0.0.1，需先配置容器可达的安全地址。健康检查 `/healthz`。数据存储于 Docker 命名卷，勿使用 `down -v`，定期备份 `state.json`。
 
 ## 当前实现
 
-沪深股票代码及名称手工录入；腾讯财经非官方日线接口、均线、RSI14、MACD；收盘折线图；可选 Tavily 新闻搜索；OpenAI 兼容 Chat Completions；异步串行分析、最多保留 100 份报告、失败状态；可选 Telegram 通知；北京时间工作日定时执行（默认关闭，不含节假日历，错过时刻不补跑）。单用户 Basic Auth；内嵌响应式暗色前端，无 Node/Python 运行时。使用原子 JSON 文件存储，不是 SQLite；避免额外依赖，适合少量自选股；不适合多实例共享数据。当前 API 参数通过环境变量设置，未提供 Web 配置页或亮色主题。行情是历史日线非实时，第三方接口可能限流或改变；尚未在美国服务器进行端到端外部接口验证。没有自动交易、全市场选股或回测。模型报告仅供研究。
+沪深股票代码及名称手工录入；腾讯财经非官方日线接口、均线、RSI14、MACD；收盘折线图；可选 Tavily 新闻搜索；OpenAI 兼容 Chat Completions；异步串行分析、最多保留 100 份报告、失败状态；可选 Telegram 通知；北京时间工作日定时执行（默认关闭，不含节假日历，错过时刻不补跑）。单用户 Cookie 会话认证；内嵌响应式暗色前端，无 Node/Python 运行时。使用原子 JSON 文件存储，不是 SQLite；避免额外依赖，适合少量自选股；不适合多实例共享数据。当前 API 参数通过环境变量设置，未提供 Web 配置页或亮色主题。行情是历史日线非实时，第三方接口可能限流或改变；尚未在美国服务器进行端到端外部接口验证。没有自动交易、全市场选股或回测。模型报告仅供研究。
 
 ## 本地开发
 
@@ -49,3 +49,7 @@ Verify 工作流验证重构分支和 PR：Go vet、race 测试、Docker 构建�
 ## 投研界面（开发版）
 
 工作台、自选股、历史报告、分析任务、系统设置采用独立 hash 导航；报告/任务支持搜索及状态过滤，深浅色主题存储在浏览器。报告详情使用原生 SVG 日线 K 线、MA5/10/20、成交量和悬浮 OHLC 信息，支持最近 30、60 或全部日线。行情为历史分析快照，不代表实时价格。样式与脚本拆分并内嵌 Go，无 CDN、无 Node 运行时。当前仍是原生 JS 实现，暂未引入 Vue/shadcn 或 Lightweight Charts；CI 增加 JS 语法与静态资源冒烟检查，浏览器视觉及交互仍需验证。
+
+## 登录与会话
+
+访问首页未登录时进入独立登录页；使用 ADMIN_PASSWORD 登录，默认 7 天会话，SQLite 仅存 HMAC 后的令牌摘要。重启不丢失有效会话，修改密码后旧会话失效；退出登录立即撤销当前令牌。默认 Secure、HttpOnly、SameSite=Strict；HTTPS 反代保持默认 SESSION_COOKIE_SECURE=true。仅本机 HTTP/SSH 隧道测试可显式设置 SESSION_COOKIE_SECURE=false，公网必须使用 HTTPS。最多保留 16 个有效会话；进程级每分钟最多 8 次失败登录，重启会重置限流，公网建议额外配置反代限流或 Cloudflare Access。所有写接口要求 X-StockPilot 请求头，拒绝 cross-site 请求。不再接受 Basic Auth。尚待最新 CI 和浏览器联调。
