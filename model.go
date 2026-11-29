@@ -44,6 +44,7 @@ type Report struct {
 	Source     string     `json:"source,omitempty"`
 	Bars       []Bar      `json:"bars,omitempty"`
 	Indicators Indicators `json:"indicators"`
+	Market *MarketContext `json:"market,omitempty"`
 	News       []News     `json:"news,omitempty"`
 	Analysis   string     `json:"analysis,omitempty"`
 	Research *ResearchReport `json:"research,omitempty"`
