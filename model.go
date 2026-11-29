@@ -65,4 +65,5 @@ type App struct {
 	loginMu sync.Mutex
 	loginWindow time.Time
 	loginFailures int
+	calendar MarketCalendar
 }

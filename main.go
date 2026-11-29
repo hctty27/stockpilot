@@ -25,12 +25,15 @@ func main() {
 	if len(token) < 12 || token == "change-this-to-a-long-random-password" {
 		log.Fatal("ADMIN_PASSWORD must be a non-placeholder password of at least 12 characters")
 	}
+	calendar,err:=newMarketCalendar(os.Getenv("MARKET_CLOSED_DATES"))
+	if err!=nil{log.Fatal(err)}
+	if !calendar.verified(shanghaiNow().Year()){log.Print("warning: current year trading calendar not verified; using weekdays and custom closures")}
 	legacy := env("STATE_PATH", "data/state.json")
 	dbPath := env("DATABASE_PATH", filepath.Join(filepath.Dir(legacy),"stockpilot.db"))
 	db, state, err := openState(dbPath,legacy)
 	if err != nil { log.Fatal("open database: ",err) }
 	defer db.Close()
-	a := &App{db:db, token: token, state:state}
+	a := &App{db:db, token: token, state:state, calendar:calendar}
 	if os.Getenv("CONFIG_ENCRYPTION_KEY")==""{log.Print("warning: persisted provider credentials are not encrypted; configure CONFIG_ENCRYPTION_KEY") }
 	for i := range a.state.Reports {
 		if a.state.Reports[i].Status == "running" || a.state.Reports[i].Status == "queued" {

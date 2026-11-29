@@ -77,13 +77,14 @@ func (a *App) run(jobs []Report) {
 }
 
 func (a *App) schedule() {
-	loc, _ := time.LoadLocation("Asia/Shanghai")
+	lastYear:=shanghaiNow().Year()
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for range t.C {
-		now := time.Now().In(loc)
+		now := shanghaiNow()
+		if now.Year()!=lastYear{lastYear=now.Year();if !a.calendar.verified(lastYear){log.Print("warning: market calendar unverified for ",lastYear)}}
 		day := now.Format("2006-01-02")
-		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
+		if !a.calendar.isTradingDay(now) {
 			continue
 		}
 		a.mu.Lock()

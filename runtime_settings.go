@@ -44,7 +44,7 @@ func sendTelegram(ctx context.Context,c RuntimeConfig,msg string)error{
 func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
  switch {
  case r.Method=="GET"&&r.URL.Path=="/api/settings/runtime":
-  a.mu.Lock();c:=a.runtimeLocked();a.mu.Unlock();write(w,200,runtimePublic(c))
+  a.mu.Lock();c:=a.runtimeLocked();a.mu.Unlock();result:=runtimePublic(c);result["calendar"]=a.calendar.status(shanghaiNow());write(w,200,result)
  case r.Method=="PUT"&&r.URL.Path=="/api/settings/runtime":
   var input struct{
    ScheduleEnabled bool `json:"schedule_enabled"`
