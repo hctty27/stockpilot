@@ -48,6 +48,7 @@ type Report struct {
 	Company *CompanyContext `json:"company,omitempty"`
 	News       []News     `json:"news,omitempty"`
 	Analysis   string     `json:"analysis,omitempty"`
+	Position *PositionSnapshot `json:"position,omitempty"`
 	Decision *DecisionDashboard `json:"decision,omitempty"`
 	Research *ResearchReport `json:"research,omitempty"`
 	Model string `json:"model,omitempty"`
@@ -58,6 +59,7 @@ type State struct {
 	LastScheduled string   `json:"last_scheduled"`
 	AI *AIConfig `json:"ai,omitempty"`
 	Runtime *RuntimeConfig `json:"runtime,omitempty"`
+	Positions map[string]Position `json:"positions,omitempty"`
 }
 type App struct {
 	mu    sync.Mutex

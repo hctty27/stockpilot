@@ -52,3 +52,5 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
 .stock-search{display:grid;gap:8px;margin:12px 0}.stock-search input{width:100%}.stock-search #stockSearchStatus{margin:0;font-size:12px}.stock-search #stockSearchResults{display:grid;gap:4px}.stock-search-option{text-align:left;width:100%;white-space:normal}
 
 .decision-dimension{padding:10px 0;border-bottom:1px solid var(--line)}.decision-dimension summary{cursor:pointer}.decision-dimension progress{display:block;width:100%;height:8px;margin:10px 0}.decision-dimension p{margin:4px 0}
+
+.position-form{display:grid;gap:12px}.position-form label{display:grid;gap:6px}.position-form label:has(input[type=checkbox]){display:flex;align-items:center}.position-row{padding:14px 0;border-bottom:1px solid var(--line)}.position-row .numbers{margin-top:10px}

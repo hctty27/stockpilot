@@ -46,6 +46,7 @@ func (a *App) run(jobs []Report) {
 	for _, r := range jobs {
 		a.mu.Lock()
 		runtime:=a.runtimeLocked()
+		position,hasPosition:=a.state.Positions[r.Stock.Code]
 		a.mu.Unlock()
 		r.Status="running"
 		if e:=a.updateReport(r);e!=nil { log.Print("start report: ",e);continue }
@@ -55,6 +56,7 @@ func (a *App) run(jobs []Report) {
 		if e==nil {
 			r.Indicators=calc(r.Bars)
 			r.Market=collectMarketContext(ctx,r.Stock.Code)
+			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
 			r.Company=collectCompanyContext(ctx,r.Stock.Code)
 			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}

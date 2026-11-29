@@ -18,6 +18,8 @@ import (
 type MarketQuote struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
+	Source string `json:"source,omitempty"`
+	AsOf string `json:"as_of,omitempty"`
 	Price *float64 `json:"price,omitempty"`
 	Change *float64 `json:"change_pct,omitempty"`
 	Amount *float64 `json:"amount_cny,omitempty"`
@@ -63,7 +65,7 @@ func eastSecID(code string)string{
 	if strings.HasPrefix(code,"6"){return "1."+code}
 	return "0."+code
 }
-const quoteFields="f2,f3,f6,f8,f9,f10,f12,f13,f14,f20,f23,f100"
+const quoteFields="f2,f3,f6,f8,f9,f10,f12,f13,f14,f20,f23,f100,f124"
 func eastQuotes(ctx context.Context,path string,q url.Values)([]map[string]json.RawMessage,error){
 	q.Set("fltt","2")
 	q.Set("np","1")
@@ -80,6 +82,8 @@ func fetchQuoteContext(ctx context.Context, code string)(*MarketQuote,[]MarketQu
 	indices:=make([]MarketQuote,0,3)
 	for _,row:=range rows{
 		q:=decodeQuote(row)
+		q.Source="东方财富"
+		if ts:=quoteNumber(row["f124"]);ts!=nil&&*ts>0&&*ts<=float64(time.Now().Add(5*time.Minute).Unix()){q.AsOf=time.Unix(int64(*ts),0).Format(time.RFC3339)}
 		if q.Price==nil||*q.Price<=0{continue}
 		market:=strings.Trim(string(row["f13"]),"\"")
 		secid:=market+"."+q.Code
@@ -87,7 +91,7 @@ func fetchQuoteContext(ctx context.Context, code string)(*MarketQuote,[]MarketQu
 		case eastSecID(code): stock=&q
 		case "1.000001","0.399001","0.399006":
 			// Index PE/PB/turnover are not needed for market context.
-			indices=append(indices,MarketQuote{Code:q.Code,Name:q.Name,Price:q.Price,Change:q.Change})
+			indices=append(indices,MarketQuote{Code:q.Code,Name:q.Name,Source:q.Source,AsOf:q.AsOf,Price:q.Price,Change:q.Change})
 		}
 	}
 	if stock==nil||len(indices)!=3{return stock,indices,errors.New("个股快照或部分指数缺失")}
@@ -135,11 +139,11 @@ func collectMarketContext(ctx context.Context,code string)*MarketContext{
 	if cached,ok:=marketContextCache.get(code,time.Now());ok{return cached}
 	ctx,cancel:=context.WithTimeout(ctx,12*time.Second)
 	defer cancel()
-	m:=&MarketContext{Source:"东方财富（非官方公开接口，可能延迟）"}
+	m:=&MarketContext{Source:"东方财富；腾讯财经快照备用（非官方公开接口，可能延迟）"}
 	var wg sync.WaitGroup
 	var quoteErr,flowErr,industryErr error
 	wg.Add(3)
-	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=fetchQuoteContext(ctx,code)}()
+	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=quoteFallback(ctx,code,fetchQuoteContext,fetchTencentQuotes)}()
 	go func(){defer wg.Done();m.Flows,flowErr=fetchFlows(ctx,code)}()
 	go func(){defer wg.Done();m.LeadingIndustries,industryErr=fetchLeadingIndustries(ctx)}()
 	wg.Wait()
