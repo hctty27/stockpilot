@@ -31,6 +31,7 @@ func main() {
 	if err != nil { log.Fatal("open database: ",err) }
 	defer db.Close()
 	a := &App{db:db, token: token, state:state}
+	if os.Getenv("CONFIG_ENCRYPTION_KEY")==""{log.Print("warning: persisted provider credentials are not encrypted; configure CONFIG_ENCRYPTION_KEY") }
 	for i := range a.state.Reports {
 		if a.state.Reports[i].Status == "running" || a.state.Reports[i].Status == "queued" {
 			a.state.Reports[i].Status = "failed"

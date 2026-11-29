@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);`
 
 func openState(path,legacy string)(*sql.DB,State,error){
  state:=State{Stocks:[]Stock{},Reports:[]Report{}}
+ if _,e:=configCipher();e!=nil{return nil,state,e}
  if filepath.Clean(path)==filepath.Clean(legacy){return nil,state,errors.New("database and legacy paths must differ")}
  if e:=os.MkdirAll(filepath.Dir(path),0700);e!=nil{return nil,state,e}
  f,e:=os.OpenFile(path,os.O_CREATE|os.O_RDWR,0600)
@@ -40,7 +41,7 @@ func openState(path,legacy string)(*sql.DB,State,error){
  db.SetMaxOpenConns(1)
  db.SetMaxIdleConns(1)
  closeOnErr:=func(err error)(*sql.DB,State,error){db.Close();return nil,state,err}
- for _,stmt:=range []string{"PRAGMA busy_timeout=5000","PRAGMA journal_mode=DELETE","PRAGMA synchronous=FULL",schema}{
+ for _,stmt:=range []string{"PRAGMA busy_timeout=5000","PRAGMA journal_mode=DELETE","PRAGMA synchronous=FULL","PRAGMA secure_delete=ON",schema}{
   if _,e=db.Exec(stmt);e!=nil{return closeOnErr(e)}
  }
  var version string
@@ -77,9 +78,9 @@ func loadState(db *sql.DB)(State,error){
  if e!=nil && !errors.Is(e,sql.ErrNoRows){return s,e}
  var b []byte
  e=db.QueryRow("SELECT value FROM settings WHERE key='ai'").Scan(&b)
- if e==nil{if e=json.Unmarshal(b,&s.AI);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ if e==nil{b,e=decodeConfig("ai",b);if e!=nil{return s,e};if e=json.Unmarshal(b,&s.AI);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
  e=db.QueryRow("SELECT value FROM settings WHERE key='runtime'").Scan(&b)
- if e==nil{if e=json.Unmarshal(b,&s.Runtime);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ if e==nil{b,e=decodeConfig("runtime",b);if e!=nil{return s,e};if e=json.Unmarshal(b,&s.Runtime);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
  return s,nil
 }
 func saveState(db *sql.DB,s State)error{
@@ -104,6 +105,9 @@ func saveState(db *sql.DB,s State)error{
  b,e:=json.Marshal(s.AI);if e!=nil{return e}
  runtime,e:=json.Marshal(s.Runtime);if e!=nil{return e}
  for key,val:=range map[string][]byte{"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b,"runtime":runtime}{
+  if key=="ai"||key=="runtime" {
+   val,e=prepareConfig(tx,key,val);if e!=nil{return e}
+  }
   if _,e=tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE settings.value IS NOT excluded.value",key,val);e!=nil{return e}
  }
  return tx.Commit()
