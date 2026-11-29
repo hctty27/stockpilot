@@ -63,6 +63,7 @@ type Report struct {
 	Status     string     `json:"status"`
 	Error      string     `json:"error,omitempty"`
 	Warning    string     `json:"warning,omitempty"`
+	Source     string     `json:"source,omitempty"`
 	Bars       []Bar      `json:"bars,omitempty"`
 	Indicators Indicators `json:"indicators"`
 	News       []News     `json:"news,omitempty"`
@@ -160,17 +161,21 @@ func parseBars(rows [][]string) ([]Bar, error) {
 			}
 			v[i] = n
 		}
-		if valid && v[1] > 0 {
+		if _, e := time.Parse("2006-01-02", r[0]); e != nil { continue }
+		if valid && v[0] > 0 && v[1] > 0 && v[2] >= math.Max(v[0], v[1]) && v[3] > 0 && v[3] <= math.Min(v[0], v[1]) && v[4] >= 0 {
 			bars = append(bars, Bar{r[0], v[0], v[1], v[2], v[3], v[4]})
 		}
 	}
 	sort.Slice(bars, func(i, j int) bool { return bars[i].Date < bars[j].Date })
+	unique := bars[:0]
+	for _, b := range bars { if len(unique) == 0 || unique[len(unique)-1].Date != b.Date { unique = append(unique,b) } }
+	bars = unique
 	if len(bars) < 35 {
 		return nil, errors.New("有效日线不足 35 条")
 	}
 	return bars, nil
 }
-func fetchBars(ctx context.Context, code string) ([]Bar, error) {
+func fetchTencent(ctx context.Context, code string) ([]Bar, error) {
 	symbol := marketCode(code)
 	endpoint := "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + url.QueryEscape(symbol+",day,,,120,qfq")
 	var response struct {
@@ -192,6 +197,37 @@ func fetchBars(ctx context.Context, code string) ([]Bar, error) {
 	}
 	return parseBars(d.Day)
 }
+func fetchEastmoney(ctx context.Context, code string) ([]Bar, error) {
+	market := "0"
+	if strings.HasPrefix(code, "6") { market = "1" }
+	q := url.Values{"secid": {market+"."+code}, "klt":{"101"}, "fqt":{"1"}, "lmt":{"120"}, "end":{"20500101"}, "fields1":{"f1,f2,f3,f4,f5,f6"}, "fields2":{"f51,f52,f53,f54,f55,f56"}}
+	var response struct { Data *struct { Klines []string `json:"klines"` } `json:"data"` }
+	if e := readJSON(ctx,"GET","https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode(),"",nil,&response); e != nil { return nil,e }
+	if response.Data == nil { return nil,errors.New("东方财富行情为空") }
+	rows := make([][]string,0,len(response.Data.Klines))
+	for _, row := range response.Data.Klines { rows = append(rows,strings.Split(row,",")) }
+	return parseBars(rows)
+}
+type marketProvider struct {
+	name string
+	fetch func(context.Context,string)([]Bar,error)
+}
+func fetchWithFallback(ctx context.Context,code string,providers []marketProvider)([]Bar,string,error){
+	var failures []string
+	for _, p := range providers {
+		if ctx.Err()!=nil { return nil,"",ctx.Err() }
+		attempt,cancel := context.WithTimeout(ctx,25*time.Second)
+		bars,e := p.fetch(attempt,code)
+		cancel()
+		if e==nil { return bars,p.name,nil }
+		failures=append(failures,p.name+": "+e.Error())
+	}
+	return nil,"",errors.New("所有行情源失败："+strings.Join(failures,"；"))
+}
+func fetchBars(ctx context.Context, code string)([]Bar,string,error){
+	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经",fetchTencent},{"东方财富",fetchEastmoney}})
+}
+
 func calc(b []Bar) Indicators {
 	n := len(b)
 	avg := func(k int) float64 {
@@ -256,7 +292,7 @@ func analyze(ctx context.Context, r Report) (string, error) {
 	if base == "" || key == "" || model == "" {
 		return "", errors.New("请设置 AI_BASE_URL、AI_API_KEY、AI_MODEL")
 	}
-	payload, _ := json.Marshal(map[string]any{"stock": r.Stock, "source": "腾讯财经日线（可能延迟）", "bars": r.Bars[len(r.Bars)-35:], "indicators": r.Indicators, "news": r.News, "warning": r.Warning})
+	payload, _ := json.Marshal(map[string]any{"stock": r.Stock, "source": r.Source + " 日线（可能延迟）", "bars": r.Bars[len(r.Bars)-35:], "indicators": r.Indicators, "news": r.News, "warning": r.Warning})
 	var res struct {
 		Choices []struct {
 			Message struct {
@@ -291,52 +327,62 @@ func notify(r Report) error {
 	}
 	return e
 }
-func (a *App) run(stocks []Stock) {
-	defer func() { a.mu.Lock(); a.busy = false; a.mu.Unlock() }()
-	for _, s := range stocks {
-		r := Report{ID: strconv.FormatInt(time.Now().UnixNano(), 10), Stock: s, Created: time.Now(), Status: "running"}
-		a.mu.Lock()
-		a.state.Reports = append([]Report{r}, a.state.Reports...)
-		if len(a.state.Reports) > 100 {
-			a.state.Reports = a.state.Reports[:100]
+// enqueueLocked persists the complete batch before starting any work.
+// Caller holds a.mu. Failed writes leave state unchanged.
+func (a *App) enqueueLocked(stocks []Stock, scheduledDay string) error {
+	if a.busy { return errors.New("已有任务运行中") }
+	if len(stocks)==0 { return errors.New("请选择自选股") }
+	old := a.state
+	now := time.Now()
+	jobs := make([]Report,0,len(stocks))
+	for i, stock := range stocks {
+		jobs=append(jobs,Report{ID:fmt.Sprintf("%d-%d",now.UnixNano(),i),Stock:stock,Created:now,Status:"queued"})
+	}
+	a.state.Reports=append(append([]Report(nil),jobs...),old.Reports...)
+	if len(a.state.Reports)>100 { a.state.Reports=a.state.Reports[:100] }
+	if scheduledDay!="" { a.state.LastScheduled=scheduledDay }
+	if e:=a.save();e!=nil { a.state=old;return e }
+	a.busy=true
+	go a.run(jobs)
+	return nil
+}
+func (a *App) updateReport(r Report) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for i := range a.state.Reports {
+		if a.state.Reports[i].ID==r.ID {
+			old:=a.state.Reports[i]
+			a.state.Reports[i]=r
+			if e:=a.save();e!=nil { a.state.Reports[i]=old;return e }
+			return nil
 		}
-		e := a.save()
-		a.mu.Unlock()
-		if e != nil {
-			log.Print("save report: ", e)
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-		r.Bars, e = fetchBars(ctx, s.Code)
-		if e == nil {
-			r.Indicators = calc(r.Bars)
-			r.News, e = fetchNews(ctx, s)
-			if e != nil {
-				r.Warning = e.Error()
-			}
-			r.Analysis, e = analyze(ctx, r)
+	}
+	return errors.New("任务不存在")
+}
+func (a *App) run(jobs []Report) {
+	defer func(){a.mu.Lock();a.busy=false;a.mu.Unlock()}()
+	for _, r := range jobs {
+		r.Status="running"
+		if e:=a.updateReport(r);e!=nil { log.Print("start report: ",e);continue }
+		ctx,cancel:=context.WithTimeout(context.Background(),3*time.Minute)
+		var e error
+		r.Bars,r.Source,e=fetchBars(ctx,r.Stock.Code)
+		if e==nil {
+			r.Indicators=calc(r.Bars)
+			r.News,e=fetchNews(ctx,r.Stock)
+			if e!=nil {r.Warning=e.Error()}
+			r.Analysis,e=analyze(ctx,r)
 		}
 		cancel()
-		if e != nil {
-			r.Status = "failed"
-			r.Error = e.Error()
-		} else {
-			r.Status = "done"
-			if e = notify(r); e != nil {
-				r.Warning = strings.TrimSpace(r.Warning + "；Telegram 推送失败")
+		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done"}
+		// Save the completed report before sending external notifications.
+		if e=a.updateReport(r);e!=nil {log.Print("save report: ",e);continue}
+		if r.Status=="done" {
+			if e=notify(r);e!=nil {
+				r.Warning=strings.TrimSpace(r.Warning+"；Telegram 推送失败")
+				if e=a.updateReport(r);e!=nil {log.Print("save notification status: ",e)}
 			}
 		}
-		a.mu.Lock()
-		for i := range a.state.Reports {
-			if a.state.Reports[i].ID == r.ID {
-				a.state.Reports[i] = r
-				break
-			}
-		}
-		if e = a.save(); e != nil {
-			log.Print("save report: ", e)
-		}
-		a.mu.Unlock()
 	}
 }
 func write(w http.ResponseWriter, status int, data any) {
@@ -437,9 +483,18 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "请选择自选股")
 			return
 		}
-		a.busy = true
-		go a.run(selected)
-		write(w, 202, map[string]bool{"accepted": true})
+		if e:=a.enqueueLocked(selected,"");e!=nil { fail(w,500,"任务保存失败");return }
+		write(w,202,map[string]bool{"accepted":true})
+	case r.Method=="POST" && strings.HasPrefix(r.URL.Path,"/api/reports/") && strings.HasSuffix(r.URL.Path,"/retry"):
+		if a.busy { fail(w,409,"已有任务运行中");return }
+		id:=strings.TrimSuffix(strings.TrimPrefix(r.URL.Path,"/api/reports/"),"/retry")
+		for _, old:=range a.state.Reports {
+			if old.ID!=id {continue}
+			if old.Status!="failed" {fail(w,409,"仅失败任务可以重试");return}
+			if e:=a.enqueueLocked([]Stock{old.Stock},"");e!=nil {fail(w,500,"任务保存失败");return}
+			write(w,202,map[string]bool{"accepted":true});return
+		}
+		fail(w,404,"任务不存在")
 	default:
 		fail(w, 404, "接口不存在")
 	}
@@ -459,13 +514,7 @@ func (a *App) schedule() {
 		}
 		a.mu.Lock()
 		if !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
-			a.state.LastScheduled = day
-			if a.save() == nil {
-				a.busy = true
-				go a.run(append([]Stock(nil), a.state.Stocks...))
-			} else {
-				a.state.LastScheduled = ""
-			}
+			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()
 	}
@@ -488,7 +537,7 @@ func main() {
 		log.Fatal(e)
 	}
 	for i := range a.state.Reports {
-		if a.state.Reports[i].Status == "running" {
+		if a.state.Reports[i].Status == "running" || a.state.Reports[i].Status == "queued" {
 			a.state.Reports[i].Status = "failed"
 			a.state.Reports[i].Error = "服务重启，任务中断"
 		}
