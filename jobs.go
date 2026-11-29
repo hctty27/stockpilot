@@ -1,0 +1,93 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+)
+
+// enqueueLocked persists the complete batch before starting any work.
+// Caller holds a.mu. Failed writes leave state unchanged.
+func (a *App) enqueueLocked(stocks []Stock, scheduledDay string) error {
+	if a.busy { return errors.New("已有任务运行中") }
+	if len(stocks)==0 { return errors.New("请选择自选股") }
+	old := a.state
+	now := time.Now()
+	jobs := make([]Report,0,len(stocks))
+	for i, stock := range stocks {
+		jobs=append(jobs,Report{ID:fmt.Sprintf("%d-%d",now.UnixNano(),i),Stock:stock,Created:now,Status:"queued"})
+	}
+	a.state.Reports=append(append([]Report(nil),jobs...),old.Reports...)
+	if len(a.state.Reports)>100 { a.state.Reports=a.state.Reports[:100] }
+	if scheduledDay!="" { a.state.LastScheduled=scheduledDay }
+	if e:=a.save();e!=nil { a.state=old;return e }
+	a.busy=true
+	go a.run(jobs)
+	return nil
+}
+func (a *App) updateReport(r Report) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for i := range a.state.Reports {
+		if a.state.Reports[i].ID==r.ID {
+			old:=a.state.Reports[i]
+			a.state.Reports[i]=r
+			if e:=a.save();e!=nil { a.state.Reports[i]=old;return e }
+			return nil
+		}
+	}
+	return errors.New("任务不存在")
+}
+func (a *App) run(jobs []Report) {
+	defer func(){a.mu.Lock();a.busy=false;a.mu.Unlock()}()
+	for _, r := range jobs {
+		r.Status="running"
+		if e:=a.updateReport(r);e!=nil { log.Print("start report: ",e);continue }
+		ctx,cancel:=context.WithTimeout(context.Background(),3*time.Minute)
+		var e error
+		r.Bars,r.Source,e=fetchBars(ctx,r.Stock.Code)
+		if e==nil {
+			r.Indicators=calc(r.Bars)
+			r.News,e=fetchNews(ctx,r.Stock)
+			if e!=nil {r.Warning=e.Error()}
+			a.mu.Lock()
+			cfg:=a.aiConfigLocked()
+			a.mu.Unlock()
+			r.Analysis,e=analyze(ctx,r,cfg)
+		}
+		cancel()
+		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done"}
+		// Save the completed report before sending external notifications.
+		if e=a.updateReport(r);e!=nil {log.Print("save report: ",e);continue}
+		if r.Status=="done" {
+			if e=notify(r);e!=nil {
+				r.Warning=strings.TrimSpace(r.Warning+"；Telegram 推送失败")
+				if e=a.updateReport(r);e!=nil {log.Print("save notification status: ",e)}
+			}
+		}
+	}
+}
+
+func (a *App) schedule() {
+	if os.Getenv("SCHEDULE_ENABLED") != "true" {
+		return
+	}
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for range t.C {
+		now := time.Now().In(loc)
+		day := now.Format("2006-01-02")
+		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday || now.Format("15:04") != env("SCHEDULE_TIME", "08:00") {
+			continue
+		}
+		a.mu.Lock()
+		if !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
+			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
+		}
+		a.mu.Unlock()
+	}
+}
