@@ -37,3 +37,7 @@ Go 1.23+，`go test ./...`；设置环境变量后 `go run .`。生产部署须�
 ## 工程结构
 
 Go 后端按模型、存储、行情与指标、外部 HTTP、分析与推送、任务调度、API、AI 配置拆分为同一 package 的独立文件，保持单进程及无第三方依赖。Docker 构建工具链使用 Go 1.27 系列；go.mod 保留 Go 1.23 语言兼容基线。本地可用 `go test -race ./...`、`go vet ./...` 验证。SQLite 迁移仍待完成。
+
+## CI 与发布
+
+Verify 工作流验证重构分支和 PR：Go vet、race 测试、Docker 构建和 HTTP 冒烟测试。它不发布镜像。Publish GHCR 仅允许 main 分支手动执行，先测试再发布 linux/amd64 镜像的 `latest` 与 `sha-<commit>` 标签；没有自动发布。Fork 可能需要在 Actions 页面启用工作流，手动发布工作流需进入默认分支后才可运行。正式镜像发布后使用 `docker compose -f compose.release.yaml pull` 和 `docker compose -f compose.release.yaml up -d`。首次拉取若提示权限不足，请检查 GHCR 包的可见性。
