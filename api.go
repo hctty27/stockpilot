@@ -69,7 +69,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		old := append([]Stock(nil), a.state.Stocks...)
 		for i, s := range a.state.Stocks {
 			if s.Code == code {
-				a.state.Stocks = append(a.state.Stocks[:i], a.state.Stocks[i+1:]...)
+				a.state.Stocks = append(append([]Stock(nil),a.state.Stocks[:i]...), a.state.Stocks[i+1:]...)
 				if e := a.save(); e != nil {
 					a.state.Stocks = old
 					fail(w, 500, "保存失败")

@@ -100,7 +100,7 @@ func fetchWithFallback(ctx context.Context,code string,providers []marketProvide
 	return nil,"",errors.New("所有行情源失败："+strings.Join(failures,"；"))
 }
 func fetchBars(ctx context.Context, code string)([]Bar,string,error){
-	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经",fetchTencent},{"东方财富",fetchEastmoney}})
+	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经 前复权",fetchTencentAdjusted},{"东方财富 前复权",fetchEastmoney}})
 }
 
 func calc(b []Bar) Indicators {

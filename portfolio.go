@@ -65,7 +65,7 @@ func summarizePortfolio(s State)PortfolioSummary{
   p,ok:=s.Positions[stock.Code];if !ok||!p.valid(){continue}
   var market *MarketContext
   for _,r:=range s.Reports{
-   if r.Stock.Code==stock.Code&&r.Market!=nil&&r.Market.Quote!=nil&&validSignal(r.Market.Quote.Price)&&*r.Market.Quote.Price>0{market=r.Market;break}
+   if r.Stock.Code==stock.Code&&r.Market!=nil&&r.Market.Quote!=nil&&validSignal(r.Market.Quote.Price)&&*r.Market.Quote.Price>0{if market==nil||r.Market.FetchedAt.After(market.FetchedAt){market=r.Market}}
   }
   v:=positionSnapshot(p,market);out.Rows=append(out.Rows,PortfolioRow{Stock:stock,Snapshot:v,LedgerManaged:managed});out.TotalCost+=v.CostTotal
   if v.MarketValue!=nil{out.QuotedCount++;out.QuotedCost+=v.CostTotal;out.QuotedValue+=*v.MarketValue;out.QuotedProfit+=*v.Profit}

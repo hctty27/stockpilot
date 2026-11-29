@@ -46,7 +46,6 @@ func (a *App) run(jobs []Report) {
 	for _, r := range jobs {
 		a.mu.Lock()
 		runtime:=a.runtimeLocked()
-		position,hasPosition:=a.state.Positions[r.Stock.Code]
 		a.mu.Unlock()
 		r.Status="running"
 		if e:=a.updateReport(r);e!=nil { log.Print("start report: ",e);continue }
@@ -56,7 +55,6 @@ func (a *App) run(jobs []Report) {
 		if e==nil {
 			r.Indicators=calc(r.Bars)
 			r.Market=collectMarketContext(ctx,r.Stock.Code)
-			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
 			r.Company=collectCompanyContext(ctx,r.Stock.Code)
 			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}
@@ -64,7 +62,9 @@ func (a *App) run(jobs []Report) {
 			if e!=nil {r.Warning=appendWarning(r.Warning,e.Error())}
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()
+			position,hasPosition:=a.state.Positions[r.Stock.Code]
 			a.mu.Unlock()
+			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
 			r.Decision=buildDecision(r)
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
@@ -96,9 +96,16 @@ func (a *App) schedule() {
 		}
 		a.mu.Lock()
 		cfg:=a.runtimeLocked()
-		if cfg.ScheduleEnabled && now.Format("15:04")==cfg.ScheduleTime && !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
+		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy,len(a.state.Stocks)) {
 			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()
 	}
+}
+
+ // Catch up only within the same trading date, never replay missed past days.
+func scheduledDue(now time.Time,c RuntimeConfig,last string,busy bool,stocks int)bool{
+ if busy||stocks<=0||!c.ScheduleEnabled||last==now.Format("2006-01-02"){return false}
+ t,e:=time.Parse("15:04",c.ScheduleTime)
+ return e==nil&&t.Format("15:04")==c.ScheduleTime&&now.Format("15:04")>=c.ScheduleTime
 }
