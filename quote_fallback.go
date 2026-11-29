@@ -40,7 +40,8 @@ func parseTencentQuotes(body,code string)(*MarketQuote,[]MarketQuote,error){
 func marketNumberFloat(v float64)*float64{
  if !validSignal(&v){return nil};return &v
 }
-func fetchTencentQuotes(ctx context.Context,code string)(*MarketQuote,[]MarketQuote,error){
+func fetchTencentQuotes(ctx context.Context,code string)(stock *MarketQuote,indices []MarketQuote,err error){
+ start:=time.Now();defer func(){recordSource("腾讯财经",start,err)}()
  if !codeRE.MatchString(code){return nil,nil,errors.New("无效股票代码")}
  endpoint:="https://qt.gtimg.cn/q="+marketCode(code)+",sh000001,sz399001,sz399006"
  req,e:=http.NewRequestWithContext(ctx,http.MethodGet,endpoint,nil);if e!=nil{return nil,nil,e}

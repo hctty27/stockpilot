@@ -31,6 +31,8 @@ type Announcement struct {
 	Title string `json:"title"`
 	Date string `json:"date"`
 	URL string `json:"url"`
+	Excerpt string `json:"excerpt,omitempty"`
+	ExcerptStatus string `json:"excerpt_status,omitempty"`
 }
 
 type CompanyContext struct {
@@ -123,6 +125,7 @@ func fetchAnnouncements(ctx context.Context,code string)([]Announcement,error){
 
 func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
 	if cached,ok:=companyContextCache.get(code,time.Now());ok{return cached}
+	ctxParent:=ctx
 	ctx,cancel:=context.WithTimeout(ctx,12*time.Second)
 	defer cancel()
 	c:=&CompanyContext{Source:"东方财富财务数据中心及公告索引（第三方汇总）"}
@@ -132,9 +135,10 @@ func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
 	go func(){defer wg.Done();c.Financials,financeErr=fetchFinancials(ctx,code)}()
 	go func(){defer wg.Done();c.Announcements,noticeErr=fetchAnnouncements(ctx,code)}()
 	wg.Wait()
-	c.FetchedAt=time.Now()
-	if financeErr!=nil{c.Warnings=append(c.Warnings,"财务指标不可用："+financeErr.Error())}
+		if financeErr!=nil{c.Warnings=append(c.Warnings,"财务指标不可用："+financeErr.Error())}
 	if noticeErr!=nil{c.Warnings=append(c.Warnings,"公司公告不可用："+noticeErr.Error())}
+	if len(c.Announcements)>0{if n:=enrichNoticeDetails(ctxParent,c.Announcements);n>0{c.Warnings=append(c.Warnings,"部分公告正文首段不可用，保留标题及原文链接")}}
+	c.FetchedAt=time.Now()
 	if len(c.Warnings)==0{companyContextCache.put(code,c,time.Now())}
 	return c
 }

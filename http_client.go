@@ -19,13 +19,14 @@ func readJSON(ctx context.Context, method, endpoint, key string, body any, out a
  err:=readJSONWithClient(ctx,client,method,endpoint,key,body,out)
  if err==nil||ctx.Err()!=nil{return err}
  var status *httpStatusError
- if errors.As(err,&status)&&status.code!=429&&status.code<500{return err}
+ if errors.As(err,&status)&&status.code<500{return err}
  if !errors.As(err,&status)&&!errors.Is(err,errExternalConnection){return err}
  timer:=time.NewTimer(600*time.Millisecond);defer timer.Stop()
  select{case <-ctx.Done():return ctx.Err();case <-timer.C:}
  return readJSONWithClient(ctx,client,method,endpoint,key,body,out)
 }
-func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, key string, body any, out any) error {
+func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, key string, body any, out any) (err error) {
+	start:=time.Now();defer func(){recordSource(sourceCategory(endpoint,hc==aiHTTPClient),start,err)}()
 	var r io.Reader
 	if body != nil {
 		b, e := json.Marshal(body)

@@ -18,6 +18,7 @@ func fail(w http.ResponseWriter, status int, msg string) {
 	write(w, status, map[string]string{"error": msg})
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path=="/api/source-health"&&r.Method=="GET"{write(w,200,sourceHealth());return}
 	if r.URL.Path=="/api/ask"{a.askAPI(w,r);return}
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }
 	if strings.HasPrefix(r.URL.Path,"/api/settings/runtime") { a.runtimeSettings(w,r);return }

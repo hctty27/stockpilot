@@ -23,7 +23,7 @@ function drawChart(all){
  svg.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');info(bars.length-1)};
 }
 const pages={ledger:['交易流水','手动记录成交、成本及已实现盈亏。'],evaluation:['历史验证','追踪报告完成后实际走势与规则表现。'],monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
-function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation','ledger'].includes(page);$('ledger').hidden=page!=='ledger';if(page==='ledger')refreshLedger();$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation','ledger'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
+function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation','ledger'].includes(page);$('ledger').hidden=page!=='ledger';if(page==='ledger')refreshLedger();$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';if(page==='settings')refreshSourceHealth();$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation','ledger'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
 function setTheme(theme){document.documentElement.dataset.theme=theme;$('theme').textContent=theme==='light'?'深色模式':'浅色模式';try{localStorage.setItem('stockpilot-theme',theme)}catch{}}
 let initial='dark';try{initial=localStorage.getItem('stockpilot-theme')||'dark'}catch{}setTheme(initial==='light'?'light':'dark');$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 $('reportSearch').oninput=()=>{selected=null;reportPage=1;render()};$('reportFilter').onchange=()=>{selected=null;reportPage=1;render()};$('prevPage').onclick=()=>{reportPage--;selected=null;render()};$('nextPage').onclick=()=>{reportPage++;selected=null;render()};document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.range);document.querySelectorAll('[data-range]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));if(detailData&&detailData.id===selected)show(detailData)});window.addEventListener('hashchange',route);route();
@@ -77,8 +77,8 @@ function renderCompanyContext(c){
   }
  }
  if(c.announcements?.length){
-  root.append(el('h3','最近公司公告'),el('p','仅提供标题、披露日期和原文索引，分析不代表已阅读正文。','muted'));
-  for(const n of c.announcements){const p=el('p');p.append(el('small',n.date+' · '));try{const u=new URL(n.url);if(u.protocol==='https:'&&u.hostname==='data.eastmoney.com'){const a=el('a',n.title);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}else p.append(el('span',n.title))}catch{p.append(el('span',n.title))}root.append(p)}
+  root.append(el('h3','最近公司公告'),el('p','最近三条尽力获取第一页正文摘录，其余仅有索引；不代表阅读完整公告。','muted'));
+  for(const n of c.announcements){const p=el('p');p.append(el('small',n.date+' · '));try{const u=new URL(n.url);if(u.protocol==='https:'&&u.hostname==='data.eastmoney.com'){const a=el('a',n.title);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}else p.append(el('span',n.title))}catch{p.append(el('span',n.title))}root.append(p);if(n.excerpt){const d=el('details');d.append(el('summary','正文第一页摘录（不完整）'),el('div',n.excerpt,'reporttext'));root.append(d)}else if(n.excerpt_status==='unavailable')root.append(el('p','正文摘录暂不可用','muted'))}
  }
  for(const w of c.warnings||[])root.append(el('p',w,'muted'));
 }
@@ -156,6 +156,7 @@ async function refreshMonitor(config=false){
    const label=item.kind==='review'?'大盘复盘':(item.stock?.name||'股票')+' 异动';
    d.append(el('summary',item.day+' · '+label+' · '+({done:'已完成',running:'运行中',failed:'失败',interrupted:'中断'}[item.status]||item.status)));
    for(const q of [...(item.indices||[]),...(item.quote?[item.quote]:[])])d.append(el('p',(q.name||q.code)+' · '+positionMoney(q.price)+' · '+(q.change_pct==null?'—':q.change_pct.toFixed(2)+'%')+' · '+(q.as_of||'时间未知')));
+   if(item.breadth?.length){d.append(el('h3','指数成分涨跌统计（不可相加）'));for(const b of item.breadth)d.append(el('p',b.name+' · 涨 '+b.up+' / 跌 '+b.down+' / 平 '+b.flat+' · '+b.as_of))}
    for(const [title,rows] of [['行业涨幅前列',item.leading],['行业跌幅前列',item.lagging]])if(rows?.length){d.append(el('h3',title));for(const q of rows)d.append(el('p',q.name+' · '+q.change_pct.toFixed(2)+'%'))}
    if(item.analysis)d.append(el('div',item.analysis,'reporttext'));
    if(item.warning)d.append(el('p',item.warning,'muted'));
@@ -251,3 +252,9 @@ $('askForm').onsubmit=async e=>{
  }catch(e){if(epoch===askEpoch&&selected===id)$('askStatus').textContent=e.message}
  finally{if(epoch===askEpoch){askBusy=false;drawAsk()}}
 };
+
+async function refreshSourceHealth(){
+ const root=$('sourceHealth');
+ try{const rows=await api('source-health');if(page!=='settings')return;root.replaceChildren();for(const v of rows){const d=el('div',null,'position-row');d.append(el('b',v.name),el('p',v.calls?'请求 '+v.calls+' · 成功 '+v.success+' · 失败 '+v.failed+' · 限流 '+v.limited:'本次进程尚未调用','muted'));if(v.calls)d.append(el('p','平均 '+v.mean_ms.toFixed(0)+' ms · 最近 '+v.last_ms+' ms · '+({ok:'响应成功',error:'请求或解码失败',limited:'限流'}[v.last_status]||v.last_status)+' · '+new Date(v.last_at).toLocaleString('zh-CN'),'muted'));root.append(d)}}catch(e){if(page==='settings')root.textContent=e.message}
+}
+$('sourceRefresh').onclick=refreshSourceHealth;

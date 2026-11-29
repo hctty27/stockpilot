@@ -28,7 +28,8 @@ func cleanNews(rows []News,provider string)[]News{
  }
  return out
 }
-func braveNews(ctx context.Context,s Stock,key string)([]News,error){
+func braveNews(ctx context.Context,s Stock,key string)(rowsOut []News,err error){
+ start:=time.Now();defer func(){recordSource("Brave",start,err)}()
  q:=url.Values{"q":{s.Name+" "+s.Code+" 股票 新闻 财报"},"count":{"10"},"freshness":{"pw"},"country":{"ALL"},"search_lang":{"zh-hans"}}
  req,e:=http.NewRequestWithContext(ctx,http.MethodGet,"https://api.search.brave.com/res/v1/news/search?"+q.Encode(),nil)
  if e!=nil{return nil,e}
