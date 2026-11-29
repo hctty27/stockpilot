@@ -7,7 +7,6 @@ import (
 	"time"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -23,7 +22,7 @@ func TestIndicators(t *testing.T) {
 	}
 }
 func TestAuthAndWatchlist(t *testing.T) {
-	a := &App{path: filepath.Join(t.TempDir(), "state.json"), token: "long-password"}
+	a := testApp(t)
 	h := a.auth(http.HandlerFunc(a.api))
 	r := httptest.NewRequest("POST", "/api/stocks", strings.NewReader(`{"code":"600105","name":"永鼎股份"}`))
 	r.SetBasicAuth("admin", "long-password")
@@ -50,7 +49,7 @@ func TestProviderFallback(t *testing.T) {
 	if err!=nil || source!="second" || len(bars)!=1 || bars[0].Close!=12 {t.Fatalf("%v %s %v",bars,source,err)}
 }
 func TestEnqueueRollback(t *testing.T) {
-	a:=&App{path:filepath.Join(t.TempDir(),"missing","state.json"),state:State{LastScheduled:"old"}}
+	a:=&App{state:State{LastScheduled:"old"}}
 	err:=a.enqueueLocked([]Stock{{Code:"600105"}},"new")
 	if err==nil || a.busy || len(a.state.Reports)!=0 || a.state.LastScheduled!="old" {t.Fatalf("rollback failed: %+v",a.state)}
 }

@@ -1,7 +1,7 @@
 package main
-import("context";"encoding/json";"net/http";"net/http/httptest";"path/filepath";"strings";"testing")
+import("context";"encoding/json";"net/http";"net/http/httptest";"strings";"testing")
 func TestAISettingsRedaction(t *testing.T){
- a:=&App{path:filepath.Join(t.TempDir(),"state.json"),token:"long-password"}
+ a:=testApp(t)
  h:=a.auth(http.HandlerFunc(a.api))
  req:=httptest.NewRequest("PUT","/api/settings/ai",strings.NewReader(`{"base_url":"http://host.docker.internal:8317/v1","model":"custom","api_key":"secret-test-key"}`))
  req.SetBasicAuth("admin","long-password");req.Header.Set("X-StockPilot","1")

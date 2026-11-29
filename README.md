@@ -41,3 +41,7 @@ Go 后端按模型、存储、行情与指标、外部 HTTP、分析与推送、
 ## CI 与发布
 
 Verify 工作流验证重构分支和 PR：Go vet、race 测试、Docker 构建和 HTTP 冒烟测试。它不发布镜像。Publish GHCR 仅允许 main 分支手动执行，先测试再发布 linux/amd64 镜像的 `latest` 与 `sha-<commit>` 标签；没有自动发布。Fork 可能需要在 Actions 页面启用工作流，手动发布工作流需进入默认分支后才可运行。正式镜像发布后使用 `docker compose -f compose.release.yaml pull` 和 `docker compose -f compose.release.yaml up -d`。首次拉取若提示权限不足，请检查 GHCR 包的可见性。
+
+## SQLite 数据迁移（开发版）
+
+默认使用 `data/stockpilot.db`，纯 Go 驱动 modernc.org/sqlite v1.61.0，Go 1.26+。首次启动时若存在旧 `state.json`，事务导入自选股、报告、调度与 AI 配置；旧文件不修改，迁移标记避免重复导入。数据库默认 0600；AI 密钥仍未加密，请保护数据卷和旧文件。支持 `DATABASE_PATH` 与 `STATE_PATH`（旧 JSON 路径）。旧文件仅是迁移前快照，回退旧版本会缺少迁移后的数据，不能当作持续同步备份。停止服务再备份数据库及旧 JSON；不支持多实例同时写入。报告内容保留 JSON payload，关系表保存股票及报告索引、配置；当前是有界全量事务写入，非完整增量数据库重构。CI 尚待验证。

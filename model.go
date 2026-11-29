@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"sync"
 	"time"
 )
@@ -55,7 +56,7 @@ type State struct {
 type App struct {
 	mu    sync.Mutex
 	state State
-	path  string
+	db *sql.DB
 	busy  bool
 	token string
 }

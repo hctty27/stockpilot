@@ -2,7 +2,6 @@ package main
 
 import (
  "embed"
- "encoding/json"
  "log"
  "net/http"
  "os"
@@ -26,18 +25,12 @@ func main() {
 	if len(token) < 12 || token == "change-this-to-a-long-random-password" {
 		log.Fatal("ADMIN_PASSWORD must be a non-placeholder password of at least 12 characters")
 	}
-	path := env("STATE_PATH", "data/state.json")
-	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
-		log.Fatal(e)
-	}
-	a := &App{path: path, token: token, state: State{Stocks: []Stock{}, Reports: []Report{}}}
-	if b, e := os.ReadFile(path); e == nil {
-		if e = json.Unmarshal(b, &a.state); e != nil {
-			log.Fatal(e)
-		}
-	} else if !os.IsNotExist(e) {
-		log.Fatal(e)
-	}
+	legacy := env("STATE_PATH", "data/state.json")
+	dbPath := env("DATABASE_PATH", filepath.Join(filepath.Dir(legacy),"stockpilot.db"))
+	db, state, err := openState(dbPath,legacy)
+	if err != nil { log.Fatal("open database: ",err) }
+	defer db.Close()
+	a := &App{db:db, token: token, state:state}
 	for i := range a.state.Reports {
 		if a.state.Reports[i].Status == "running" || a.state.Reports[i].Status == "queued" {
 			a.state.Reports[i].Status = "failed"
