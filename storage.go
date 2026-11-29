@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS sessions (
  token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);`
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+CREATE TABLE IF NOT EXISTS monitor_events (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created INTEGER NOT NULL, status TEXT NOT NULL, payload BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS monitor_events_created ON monitor_events(created);`
 
 func openState(path,legacy string)(*sql.DB,State,error){
  state:=State{Stocks:[]Stock{},Reports:[]Report{}}

@@ -22,8 +22,8 @@ function drawChart(all){
  svg.onpointermove=e=>{const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const ctm=svg.getScreenCTM();if(!ctm)return;const p=point.matrixTransform(ctm.inverse()),i=Math.max(0,Math.min(bars.length-1,Math.floor((p.x-left)/step)));cursor.setAttribute('x1',px(i));cursor.setAttribute('x2',px(i));cursor.setAttribute('visibility','visible');info(i)};
  svg.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');info(bars.length-1)};
 }
-const pages={portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
-function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio'].includes(page);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
+const pages={monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
+function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor'].includes(page);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
 function setTheme(theme){document.documentElement.dataset.theme=theme;$('theme').textContent=theme==='light'?'深色模式':'浅色模式';try{localStorage.setItem('stockpilot-theme',theme)}catch{}}
 let initial='dark';try{initial=localStorage.getItem('stockpilot-theme')||'dark'}catch{}setTheme(initial==='light'?'light':'dark');$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 $('reportSearch').oninput=()=>{selected=null;reportPage=1;render()};$('reportFilter').onchange=()=>{selected=null;reportPage=1;render()};$('prevPage').onclick=()=>{reportPage--;selected=null;render()};$('nextPage').onclick=()=>{reportPage++;selected=null;render()};document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.range);document.querySelectorAll('[data-range]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));if(detailData&&detailData.id===selected)show(detailData)});window.addEventListener('hashchange',route);route();
@@ -144,3 +144,26 @@ function fillPosition(){const v=(state.portfolio?.rows||[]).find(x=>x.stock.code
 $('positionCode').onchange=fillPosition;
 $('positionForm').onsubmit=e=>{e.preventDefault();action(async()=>{await api('positions/'+$('positionCode').value,'PUT',{shares:Number($('positionShares').value),cost_price:Number($('positionCost').value),include_in_ai:$('positionAI').checked});$('positionShares').value='';$('positionCost').value='';$('positionAI').checked=false})};
 function renderPositionSnapshot(v){const root=$('positionSnapshot');root.replaceChildren();root.hidden=!v;if(!v)return;root.append(el('h2','分析时的持仓快照'),el('p','历史快照，不代表当前实际持仓；未计交易费用。','muted'));appendPositionMetrics(root,[['持股数量',String(v.position.shares)],['每股成本',positionMoney(v.position.cost_price)],['参考价',positionMoney(v.price)],['浮动盈亏',positionMoney(v.profit_cny)]]);}
+
+async function refreshMonitor(config=false){
+ try{
+  const v=await api('monitor');if(page!=='monitor')return;
+  if(config){$('reviewEnabled').checked=v.config.review_enabled;$('reviewTime').value=v.config.review_time;$('alertsEnabled').checked=v.config.alerts_enabled;$('alertThreshold').value=v.config.threshold_pct}
+  const root=$('monitorEvents');root.replaceChildren();
+  if(!v.events?.length)root.append(el('p','暂无复盘或异动记录','muted'));
+  for(const item of v.events||[]){
+   const d=el('details',null,'decision-dimension');d.open=item.status==='running';
+   const label=item.kind==='review'?'大盘复盘':(item.stock?.name||'股票')+' 异动';
+   d.append(el('summary',item.day+' · '+label+' · '+({done:'已完成',running:'运行中',failed:'失败',interrupted:'中断'}[item.status]||item.status)));
+   for(const q of [...(item.indices||[]),...(item.quote?[item.quote]:[])])d.append(el('p',(q.name||q.code)+' · '+positionMoney(q.price)+' · '+(q.change_pct==null?'—':q.change_pct.toFixed(2)+'%')+' · '+(q.as_of||'时间未知')));
+   for(const [title,rows] of [['行业涨幅前列',item.leading],['行业跌幅前列',item.lagging]])if(rows?.length){d.append(el('h3',title));for(const q of rows)d.append(el('p',q.name+' · '+q.change_pct.toFixed(2)+'%'))}
+   if(item.analysis)d.append(el('div',item.analysis,'reporttext'));
+   if(item.warning)d.append(el('p',item.warning,'muted'));
+   if(item.notification)d.append(el('p','Telegram：'+({sent:'已发送',not_configured:'未配置',failed_or_unknown:'失败或结果未知',unknown:'结果未知',pending:'待发送',not_sent:'未发送'}[item.notification]||item.notification),'muted'));
+   root.append(d);
+  }
+ }catch(e){if(page==='monitor')$('monitorMessage').textContent=e.message}
+}
+$('monitorForm').onsubmit=async e=>{e.preventDefault();try{await api('monitor','PUT',{review_enabled:$('reviewEnabled').checked,review_time:$('reviewTime').value,alerts_enabled:$('alertsEnabled').checked,threshold_pct:Number($('alertThreshold').value)});$('monitorMessage').textContent='已保存';await refreshMonitor()}catch(e){$('monitorMessage').textContent=e.message}};
+$('reviewNow').onclick=async()=>{const b=$('reviewNow');b.disabled=true;try{await api('monitor/review','POST',{});$('monitorMessage').textContent='复盘任务已提交';await refreshMonitor()}catch(e){$('monitorMessage').textContent=e.message}finally{b.disabled=false}};
+setInterval(()=>{if(page==='monitor'&&!document.hidden)refreshMonitor()},15000);
