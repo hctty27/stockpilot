@@ -2,3 +2,5 @@
 .git
 data
 stockpilot
+backups
+compose.override.yaml
