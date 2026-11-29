@@ -73,7 +73,7 @@ docker compose up -d
 
 ## 开发与发布
 
-Go 1.26+（镜像构建使用 Go 1.27）。本地开发可用 go test -race ./...、go vet ./...，或初始化 data 与 .env 后 docker compose up -d --build。Verify 工作流验证 PR；Publish GHCR 仅允许 main 手动发布 linux/amd64 镜像 latest 和 sha-<commit> 标签，不自动发布。
+Go 1.26+（镜像构建使用 Go 1.27）。本地开发可用 go test -race ./...、go vet ./...，或初始化 data 与 .env 后 docker compose up -d --build。Verify 工作流验证 PR；Publish GHCR 仅允许 main 发布 linux/amd64 镜像 latest 和 sha-<commit> 标签，保留 Actions 手动 Run workflow，也可明确更新 `.github/release-request.txt` 并用以 `release: ` 开头的提交信息提交到 main 来触发。普通代码提交及 PR 合并不触发发布；每次发布仍需通过 Verify 和镜像冒烟测试。
 
 ## 安全及数据迁移
 

@@ -1,0 +1,3 @@
+Explicit GHCR publish request
+Source: 5cb5a2974fbe178c04f0c9c6ce9bb2db95c3a4a9
+Reason: publish merged StockPilot PR #3
