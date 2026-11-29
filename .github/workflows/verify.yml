@@ -45,3 +45,32 @@ jobs:
           echo "Idle memory snapshot (not a peak benchmark):"
           docker stats --no-stream stockpilot-test
           docker exec stockpilot-test sh -c 'cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events 2>/dev/null || true'
+      - name: Compose bind mount smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data backups
+          sudo chown 10001:10001 data
+          sudo chmod 700 data backups
+          printf '%s\n' ADMIN_PASSWORD=verify-only-test-password SESSION_COOKIE_SECURE=false > .env
+          chmod 600 .env
+          docker tag stockpilot:verify ghcr.io/hctty27/stockpilot:latest
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.release.yaml config --quiet
+          trap 'docker compose -f compose.release.yaml logs || true; docker compose -f compose.release.yaml down || true' EXIT
+          docker compose -f compose.release.yaml up -d --pull never
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8081/healthz
+          sudo test -s data/stockpilot.db
+          test "$(docker inspect stockpilot --format '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Type}}{{end}}{{end}}')" = bind
+          docker compose -f compose.release.yaml down
+          docker compose -f compose.release.yaml up -d --pull never
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8081/healthz
+          sudo test -s data/stockpilot.db
