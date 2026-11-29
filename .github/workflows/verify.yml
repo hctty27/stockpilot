@@ -26,6 +26,10 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - run: docker build -t stockpilot:verify .
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.65.1
+          npx playwright install --with-deps chromium --only-shell
       - name: Container smoke test
         shell: bash
         run: |
@@ -42,7 +46,8 @@ jobs:
           curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/app.js >/dev/null
           curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/style.css >/dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/api/state)" = 401
-          echo "Idle memory snapshot (not a peak benchmark):"
+          node tests/browser-smoke.cjs
+          echo "Memory snapshot (not a peak benchmark):"
           docker stats --no-stream stockpilot-test
           docker exec stockpilot-test sh -c 'cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events 2>/dev/null || true'
       - name: Compose bind mount smoke test

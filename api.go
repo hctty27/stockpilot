@@ -18,13 +18,20 @@ func fail(w http.ResponseWriter, status int, msg string) {
 	write(w, status, map[string]string{"error": msg})
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path=="/api/source-health"&&r.Method=="GET"{write(w,200,sourceHealth());return}
+	if r.URL.Path=="/api/ask"{a.askAPI(w,r);return}
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }
 	if strings.HasPrefix(r.URL.Path,"/api/settings/runtime") { a.runtimeSettings(w,r);return }
+	if r.Method=="GET"&&r.URL.Path=="/api/stocks/search"{a.stockSearch(w,r);return}
+	if strings.HasPrefix(r.URL.Path,"/api/positions/"){a.positionAPI(w,r);return}
+	if r.URL.Path=="/api/ledger"||strings.HasPrefix(r.URL.Path,"/api/ledger/"){a.ledgerAPI(w,r);return}
+	if r.URL.Path=="/api/monitor"||r.URL.Path=="/api/monitor/review"{a.monitorAPI(w,r);return}
+	if r.URL.Path=="/api/evaluation"||r.URL.Path=="/api/evaluation/run"{a.evaluationAPI(w,r);return}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		write(w, 200, map[string]any{"stocks": a.state.Stocks, "reports": summarizeReports(a.state.Reports), "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": a.runtimeLocked().TavilyKey != ""})
+		write(w, 200, map[string]any{"stocks": a.state.Stocks, "portfolio":summarizePortfolio(a.state), "reports": summarizeReports(a.state.Reports), "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": a.runtimeLocked().TavilyKey != ""||a.runtimeLocked().BraveKey != ""})
 	case r.Method=="GET" && strings.HasPrefix(r.URL.Path,"/api/reports/"):
 		id:=strings.TrimPrefix(r.URL.Path,"/api/reports/")
 		for _,report:=range a.state.Reports{if report.ID==id{write(w,200,report);return}}
@@ -57,10 +64,12 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		write(w, 201, s)
 	case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/api/stocks/"):
 		code := strings.TrimPrefix(r.URL.Path, "/api/stocks/")
+		if _,ok:=a.state.Ledgers[code];ok{fail(w,409,"该股票存在交易账本，为保留历史暂不支持移除");return}
+		if _,ok:=a.state.Positions[code];ok{fail(w,409,"请先清除该股票的持仓记录");return}
 		old := append([]Stock(nil), a.state.Stocks...)
 		for i, s := range a.state.Stocks {
 			if s.Code == code {
-				a.state.Stocks = append(a.state.Stocks[:i], a.state.Stocks[i+1:]...)
+				a.state.Stocks = append(append([]Stock(nil),a.state.Stocks[:i]...), a.state.Stocks[i+1:]...)
 				if e := a.save(); e != nil {
 					a.state.Stocks = old
 					fail(w, 500, "保存失败")

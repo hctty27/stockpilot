@@ -19,13 +19,14 @@ func readJSON(ctx context.Context, method, endpoint, key string, body any, out a
  err:=readJSONWithClient(ctx,client,method,endpoint,key,body,out)
  if err==nil||ctx.Err()!=nil{return err}
  var status *httpStatusError
- if errors.As(err,&status)&&status.code!=429&&status.code<500{return err}
+ if errors.As(err,&status)&&status.code<500{return err}
  if !errors.As(err,&status)&&!errors.Is(err,errExternalConnection){return err}
  timer:=time.NewTimer(600*time.Millisecond);defer timer.Stop()
  select{case <-ctx.Done():return ctx.Err();case <-timer.C:}
  return readJSONWithClient(ctx,client,method,endpoint,key,body,out)
 }
-func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, key string, body any, out any) error {
+func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, key string, body any, out any) (err error) {
+	start:=time.Now();defer func(){recordSource(sourceCategory(endpoint,hc==aiHTTPClient),start,err)}()
 	var r io.Reader
 	if body != nil {
 		b, e := json.Marshal(body)
@@ -45,6 +46,10 @@ func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, 
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
+	if key!="" {
+		// Do not forward credentials or paid POSTs through redirects.
+		copyClient:=*hc;copyClient.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse};hc=&copyClient
+	}
 	res, e := hc.Do(req)
 	if e != nil {
 		return errExternalConnection
@@ -53,9 +58,18 @@ func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, 
 	if res.StatusCode/100 != 2 {
 		return &httpStatusError{code:res.StatusCode}
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
+	return decodeExternalJSON(res.Body,out,4<<20)
 }
 
 var errExternalConnection=errors.New("外部服务连接失败")
 type httpStatusError struct{code int}
 func(e *httpStatusError)Error()string{return fmt.Sprintf("外部服务 HTTP %d",e.code)}
+
+func decodeExternalJSON(body io.Reader,out any,max int64)error{
+ limited:=&io.LimitedReader{R:body,N:max+1}
+ dec:=json.NewDecoder(limited)
+ if e:=dec.Decode(out);e!=nil{return errors.New("外部服务 JSON 响应无效")}
+ var extra any
+ if e:=dec.Decode(&extra);e!=io.EOF||limited.N<=0{return errors.New("外部服务响应过大或含多余数据")}
+ return nil
+}

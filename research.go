@@ -15,6 +15,7 @@ type ResearchReport struct {
  Risks []string `json:"risks"`
  Watch []string `json:"watch"`
  Limitations string `json:"limitations"`
+ Forecast5D string `json:"forecast_5d,omitempty"`
 }
 func appendWarning(old,msg string)string{
  if strings.TrimSpace(old)==""{return msg}
@@ -27,6 +28,7 @@ func parseResearch(raw string)*ResearchReport{
  var r ResearchReport
  d:=json.NewDecoder(strings.NewReader(s));d.DisallowUnknownFields()
  if e:=d.Decode(&r);e!=nil{return nil}
+ if r.Forecast5D!=""&&r.Forecast5D!="up"&&r.Forecast5D!="down"&&r.Forecast5D!="uncertain"{return nil}
  var trailing any
  if e:=d.Decode(&trailing);e!=io.EOF{return nil}
  valid:=func(s string)bool{return strings.TrimSpace(s)!=""&&utf8.RuneCountInString(s)<=4000}
@@ -45,6 +47,7 @@ func(r ResearchReport)text()string{
   if len(section.items)==0{b.WriteString("暂无明确依据");continue}
   for i,v:=range section.items{if i>0{b.WriteByte('\n')};b.WriteString("• "+v)}
  }
+ if r.Forecast5D!=""{label:=map[string]string{"up":"偏上行","down":"偏下行","uncertain":"不确定"}[r.Forecast5D];b.WriteString("\n\n后续五个有效日线方向假设："+label+"（非保证）")}
  b.WriteString("\n\n数据局限\n"+r.Limitations)
  return b.String()
 }

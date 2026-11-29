@@ -54,17 +54,24 @@ func (a *App) run(jobs []Report) {
 		r.Bars,r.Source,e=fetchBars(ctx,r.Stock.Code)
 		if e==nil {
 			r.Indicators=calc(r.Bars)
-			r.News,e=fetchNews(ctx,r.Stock,runtime.TavilyKey)
-			if e!=nil {r.Warning=e.Error()}
+			r.Market=collectMarketContext(ctx,r.Stock.Code)
+			r.Company=collectCompanyContext(ctx,r.Stock.Code)
+			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
+			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}
+			r.News,_,e=searchNews(ctx,r.Stock,runtime)
+			if e!=nil {r.Warning=appendWarning(r.Warning,e.Error())}
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()
+			position,hasPosition:=a.state.Positions[r.Stock.Code]
 			a.mu.Unlock()
+			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
+			r.Decision=buildDecision(r)
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
 			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
 		}
 		cancel()
-		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done"}
+		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done";completed:=time.Now();r.CompletedAt=&completed}
 		// Save the completed report before sending external notifications.
 		if e=a.updateReport(r);e!=nil {log.Print("save report: ",e);continue}
 		if r.Status=="done" {
@@ -89,9 +96,16 @@ func (a *App) schedule() {
 		}
 		a.mu.Lock()
 		cfg:=a.runtimeLocked()
-		if cfg.ScheduleEnabled && now.Format("15:04")==cfg.ScheduleTime && !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
+		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy,len(a.state.Stocks)) {
 			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()
 	}
+}
+
+ // Catch up only within the same trading date, never replay missed past days.
+func scheduledDue(now time.Time,c RuntimeConfig,last string,busy bool,stocks int)bool{
+ if busy||stocks<=0||!c.ScheduleEnabled||last==now.Format("2006-01-02"){return false}
+ t,e:=time.Parse("15:04",c.ScheduleTime)
+ return e==nil&&t.Format("15:04")==c.ScheduleTime&&now.Format("15:04")>=c.ScheduleTime
 }

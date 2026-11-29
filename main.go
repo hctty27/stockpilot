@@ -73,7 +73,10 @@ func main() {
 	root.HandleFunc("/api/auth/login",a.login)
 	root.HandleFunc("/api/auth/logout",a.auth(http.HandlerFunc(a.logout)).ServeHTTP)
 	root.Handle("/", a.auth(mux))
+	if _,e:=db.Exec("UPDATE monitor_events SET status='interrupted' WHERE status='running'");e!=nil{log.Fatal(e)}
 	go a.schedule()
+	go a.monitorLoop()
+	go a.evaluationLoop()
 	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: root, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Print("StockPilot listening on ", server.Addr)
 	log.Fatal(server.ListenAndServe())

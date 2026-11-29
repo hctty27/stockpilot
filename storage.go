@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS sessions (
  token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);`
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+CREATE TABLE IF NOT EXISTS monitor_events (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created INTEGER NOT NULL, status TEXT NOT NULL, payload BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS monitor_events_created ON monitor_events(created);`
 
 func openState(path,legacy string)(*sql.DB,State,error){
  state:=State{Stocks:[]Stock{},Reports:[]Report{}}
@@ -81,10 +83,18 @@ func loadState(db *sql.DB)(State,error){
  if e==nil{b,e=decodeConfig("ai",b);if e!=nil{return s,e};if e=json.Unmarshal(b,&s.AI);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
  e=db.QueryRow("SELECT value FROM settings WHERE key='runtime'").Scan(&b)
  if e==nil{b,e=decodeConfig("runtime",b);if e!=nil{return s,e};if e=json.Unmarshal(b,&s.Runtime);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ e=db.QueryRow("SELECT value FROM settings WHERE key='positions'").Scan(&b)
+ if e==nil{if e=json.Unmarshal(b,&s.Positions);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ e=db.QueryRow("SELECT value FROM settings WHERE key='ledgers'").Scan(&b)
+ if e==nil{if e=json.Unmarshal(b,&s.Ledgers);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ if e=validatePositions(s);e!=nil{return s,e}
+ if e=validateLedgers(s);e!=nil{return s,e}
  return s,nil
 }
 func saveState(db *sql.DB,s State)error{
  if db==nil{return errors.New("database unavailable")}
+ if e:=validatePositions(s);e!=nil{return e}
+ if e:=validateLedgers(s);e!=nil{return e}
  tx,e:=db.Begin()
  if e!=nil{return e}
  defer tx.Rollback()
@@ -104,7 +114,9 @@ func saveState(db *sql.DB,s State)error{
  }
  b,e:=json.Marshal(s.AI);if e!=nil{return e}
  runtime,e:=json.Marshal(s.Runtime);if e!=nil{return e}
- for key,val:=range map[string][]byte{"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b,"runtime":runtime}{
+ positions,e:=json.Marshal(s.Positions);if e!=nil{return e}
+ ledgers,e:=json.Marshal(s.Ledgers);if e!=nil{return e}
+ for key,val:=range map[string][]byte{"ledgers":ledgers,"positions":positions,"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b,"runtime":runtime}{
   if key=="ai"||key=="runtime" {
    val,e=prepareConfig(tx,key,val);if e!=nil{return e}
   }

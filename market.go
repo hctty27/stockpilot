@@ -47,7 +47,9 @@ func parseBars(rows [][]string) ([]Bar, error) {
 	}
 	return bars, nil
 }
-func fetchTencent(ctx context.Context, code string) ([]Bar, error) {
+func fetchTencent(ctx context.Context, code string) ([]Bar, error) {return fetchTencentSeries(ctx,code,false)}
+func fetchTencentAdjusted(ctx context.Context,code string)([]Bar,error){return fetchTencentSeries(ctx,code,true)}
+func fetchTencentSeries(ctx context.Context, code string, strict bool) ([]Bar, error) {
 	symbol := marketCode(code)
 	endpoint := "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + url.QueryEscape(symbol+",day,,,120,qfq")
 	var response struct {
@@ -67,6 +69,7 @@ func fetchTencent(ctx context.Context, code string) ([]Bar, error) {
 	if len(d.QFQ) > 0 {
 		return parseBars(d.QFQ)
 	}
+	if strict{return nil,errors.New("腾讯前复权日线不可用")}
 	return parseBars(d.Day)
 }
 func fetchEastmoney(ctx context.Context, code string) ([]Bar, error) {
@@ -97,7 +100,7 @@ func fetchWithFallback(ctx context.Context,code string,providers []marketProvide
 	return nil,"",errors.New("所有行情源失败："+strings.Join(failures,"；"))
 }
 func fetchBars(ctx context.Context, code string)([]Bar,string,error){
-	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经",fetchTencent},{"东方财富",fetchEastmoney}})
+	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经 前复权",fetchTencentAdjusted},{"东方财富 前复权",fetchEastmoney}})
 }
 
 func calc(b []Bar) Indicators {
