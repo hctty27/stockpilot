@@ -1,0 +1,21 @@
+services:
+  stockpilot:
+    build: .
+    container_name: stockpilot
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - '127.0.0.1:8081:8080'
+    volumes:
+      - stockpilot-data:/app/data
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    mem_limit: 256m
+    environment:
+      GOMEMLIMIT: 120MiB
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '3'
+volumes:
+  stockpilot-data:

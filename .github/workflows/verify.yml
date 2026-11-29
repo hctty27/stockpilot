@@ -1,0 +1,47 @@
+name: Verify
+on:
+  push:
+    branches: [rewrite/go]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - run: node --check web/app.js && node --check web/login.js
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: docker build -t stockpilot:verify .
+      - name: Container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name stockpilot-test -p 127.0.0.1:18081:8080 -e ADMIN_PASSWORD=verify-only-test-password -e SESSION_COOKIE_SECURE=false -e CONFIG_ENCRYPTION_KEY=0101010101010101010101010101010101010101010101010101010101010101 --memory=256m -e GOMEMLIMIT=120MiB stockpilot:verify
+          trap 'docker logs stockpilot-test || true; docker rm -f stockpilot-test || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18081/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18081/healthz
+          curl -fsS -c /tmp/stockpilot-cookies -H "X-StockPilot: 1" -H "Content-Type: application/json" -d '{"password":"verify-only-test-password"}' http://127.0.0.1:18081/api/auth/login
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/api/state
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/app.js >/dev/null
+          curl -fsS -b /tmp/stockpilot-cookies http://127.0.0.1:18081/assets/style.css >/dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/api/state)" = 401
+          echo "Idle memory snapshot (not a peak benchmark):"
+          docker stats --no-stream stockpilot-test
+          docker exec stockpilot-test sh -c 'cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events 2>/dev/null || true'

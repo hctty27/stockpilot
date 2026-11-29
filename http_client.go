@@ -1,0 +1,61 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+var client = &http.Client{Timeout: 45 * time.Second}
+
+func readJSON(ctx context.Context, method, endpoint, key string, body any, out any) error {
+	if method!="GET"{return readJSONWithClient(ctx,client,method,endpoint,key,body,out)}
+ // Only idempotent market reads are retried; never replay AI or notification POSTs.
+ err:=readJSONWithClient(ctx,client,method,endpoint,key,body,out)
+ if err==nil||ctx.Err()!=nil{return err}
+ var status *httpStatusError
+ if errors.As(err,&status)&&status.code!=429&&status.code<500{return err}
+ if !errors.As(err,&status)&&!errors.Is(err,errExternalConnection){return err}
+ timer:=time.NewTimer(600*time.Millisecond);defer timer.Stop()
+ select{case <-ctx.Done():return ctx.Err();case <-timer.C:}
+ return readJSONWithClient(ctx,client,method,endpoint,key,body,out)
+}
+func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, key string, body any, out any) error {
+	var r io.Reader
+	if body != nil {
+		b, e := json.Marshal(body)
+		if e != nil {
+			return e
+		}
+		r = strings.NewReader(string(b))
+	}
+	req, e := http.NewRequestWithContext(ctx, method, endpoint, r)
+	if e != nil {
+		return e
+	}
+	req.Header.Set("User-Agent", "StockPilot/0.1")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	res, e := hc.Do(req)
+	if e != nil {
+		return errExternalConnection
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		return &httpStatusError{code:res.StatusCode}
+	}
+	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
+}
+
+var errExternalConnection=errors.New("外部服务连接失败")
+type httpStatusError struct{code int}
+func(e *httpStatusError)Error()string{return fmt.Sprintf("外部服务 HTTP %d",e.code)}
