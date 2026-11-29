@@ -55,6 +55,8 @@ func (a *App) run(jobs []Report) {
 		if e==nil {
 			r.Indicators=calc(r.Bars)
 			r.Market=collectMarketContext(ctx,r.Stock.Code)
+			r.Company=collectCompanyContext(ctx,r.Stock.Code)
+			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			r.News,e=fetchNews(ctx,r.Stock,runtime.TavilyKey)
 			if e!=nil {r.Warning=appendWarning(r.Warning,e.Error())}

@@ -111,7 +111,7 @@ func parseFlows(rows []string)[]FundFlow{
 func fetchFlows(ctx context.Context,code string)([]FundFlow,error){
 	q:=url.Values{"secid":{eastSecID(code)},"fields1":{"f1,f2,f3,f7"},"fields2":{"f51,f52,f53,f54,f55,f56"},"klt":{"101"},"lmt":{"5"}}
 	var response struct{Data *struct{Klines []string `json:"klines"`} `json:"data"`}
-	if e:=readJSON(ctx,"GET","https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?"+q.Encode(),"",nil,&response);e!=nil{return nil,e}
+	if e:=readJSON(ctx,"GET","https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?"+q.Encode(),"",nil,&response);e!=nil{return nil,e}
 	if response.Data==nil{return nil,errors.New("资金流为空")}
 	out:=parseFlows(response.Data.Klines)
 	if len(out)==0{return nil,errors.New("有效资金流为空")}
