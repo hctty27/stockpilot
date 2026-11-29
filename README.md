@@ -53,3 +53,7 @@ Verify 工作流验证重构分支和 PR：Go vet、race 测试、Docker 构建�
 ## 登录与会话
 
 访问首页未登录时进入独立登录页；使用 ADMIN_PASSWORD 登录，默认 7 天会话，SQLite 仅存 HMAC 后的令牌摘要。重启不丢失有效会话，修改密码后旧会话失效；退出登录立即撤销当前令牌。默认 Secure、HttpOnly、SameSite=Strict；HTTPS 反代保持默认 SESSION_COOKIE_SECURE=true。仅本机 HTTP/SSH 隧道测试可显式设置 SESSION_COOKIE_SECURE=false，公网必须使用 HTTPS。最多保留 16 个有效会话；进程级每分钟最多 8 次失败登录，重启会重置限流，公网建议额外配置反代限流或 Cloudflare Access。所有写接口要求 X-StockPilot 请求头，拒绝 cross-site 请求。不再接受 Basic Auth。尚待最新 CI 和浏览器联调。
+
+## 定时、新闻与 Telegram 设置
+
+系统设置支持工作日北京时间调度、Tavily Key、Telegram Bot Token 和 Chat ID；首次读取环境变量，保存后 SQLite 配置优先，无需重启。空白密钥保留原值，勾选清除可移除。测试新闻会调用真实 Tavily 接口，可能产生费用；测试 Telegram 会向已保存 Chat ID 发送真实消息。仅管理员可操作，查询接口不返回密钥，数据库仍为未加密存储。调度仅排除周末，不含交易所节假日，错过设定分钟不补跑。

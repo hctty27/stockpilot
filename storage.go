@@ -77,6 +77,8 @@ func loadState(db *sql.DB)(State,error){
  var b []byte
  e=db.QueryRow("SELECT value FROM settings WHERE key='ai'").Scan(&b)
  if e==nil{if e=json.Unmarshal(b,&s.AI);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
+ e=db.QueryRow("SELECT value FROM settings WHERE key='runtime'").Scan(&b)
+ if e==nil{if e=json.Unmarshal(b,&s.Runtime);e!=nil{return s,e}}else if !errors.Is(e,sql.ErrNoRows){return s,e}
  return s,nil
 }
 func saveState(db *sql.DB,s State)error{
@@ -96,7 +98,8 @@ func saveState(db *sql.DB,s State)error{
   if _,e=tx.Exec("INSERT INTO reports(id,ordinal,payload) VALUES(?,?,?)",v.ID,i,b);e!=nil{return e}
  }
  b,e:=json.Marshal(s.AI);if e!=nil{return e}
- for key,val:=range map[string][]byte{"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b}{
+ runtime,e:=json.Marshal(s.Runtime);if e!=nil{return e}
+ for key,val:=range map[string][]byte{"schema_version":[]byte("1"),"last_scheduled":[]byte(s.LastScheduled),"ai":b,"runtime":runtime}{
   if _,e=tx.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",key,val);e!=nil{return e}
  }
  return tx.Commit()

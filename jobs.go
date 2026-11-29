@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"strings"
 	"time"
 )
@@ -45,6 +44,9 @@ func (a *App) updateReport(r Report) error {
 func (a *App) run(jobs []Report) {
 	defer func(){a.mu.Lock();a.busy=false;a.mu.Unlock()}()
 	for _, r := range jobs {
+		a.mu.Lock()
+		runtime:=a.runtimeLocked()
+		a.mu.Unlock()
 		r.Status="running"
 		if e:=a.updateReport(r);e!=nil { log.Print("start report: ",e);continue }
 		ctx,cancel:=context.WithTimeout(context.Background(),3*time.Minute)
@@ -52,7 +54,7 @@ func (a *App) run(jobs []Report) {
 		r.Bars,r.Source,e=fetchBars(ctx,r.Stock.Code)
 		if e==nil {
 			r.Indicators=calc(r.Bars)
-			r.News,e=fetchNews(ctx,r.Stock)
+			r.News,e=fetchNews(ctx,r.Stock,runtime.TavilyKey)
 			if e!=nil {r.Warning=e.Error()}
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()
@@ -64,7 +66,7 @@ func (a *App) run(jobs []Report) {
 		// Save the completed report before sending external notifications.
 		if e=a.updateReport(r);e!=nil {log.Print("save report: ",e);continue}
 		if r.Status=="done" {
-			if e=notify(r);e!=nil {
+			if e=notify(r,runtime);e!=nil {
 				r.Warning=strings.TrimSpace(r.Warning+"；Telegram 推送失败")
 				if e=a.updateReport(r);e!=nil {log.Print("save notification status: ",e)}
 			}
@@ -73,20 +75,18 @@ func (a *App) run(jobs []Report) {
 }
 
 func (a *App) schedule() {
-	if os.Getenv("SCHEDULE_ENABLED") != "true" {
-		return
-	}
 	loc, _ := time.LoadLocation("Asia/Shanghai")
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for range t.C {
 		now := time.Now().In(loc)
 		day := now.Format("2006-01-02")
-		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday || now.Format("15:04") != env("SCHEDULE_TIME", "08:00") {
+		if now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
 			continue
 		}
 		a.mu.Lock()
-		if !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
+		cfg:=a.runtimeLocked()
+		if cfg.ScheduleEnabled && now.Format("15:04")==cfg.ScheduleTime && !a.busy && a.state.LastScheduled != day && len(a.state.Stocks) > 0 {
 			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()

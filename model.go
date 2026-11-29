@@ -52,6 +52,7 @@ type State struct {
 	Reports       []Report `json:"reports"`
 	LastScheduled string   `json:"last_scheduled"`
 	AI *AIConfig `json:"ai,omitempty"`
+	Runtime *RuntimeConfig `json:"runtime,omitempty"`
 }
 type App struct {
 	mu    sync.Mutex

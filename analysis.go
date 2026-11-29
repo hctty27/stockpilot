@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 )
 
-func fetchNews(ctx context.Context, s Stock) ([]News, error) {
-	key := os.Getenv("TAVILY_API_KEY")
+func fetchNews(ctx context.Context, s Stock,key string) ([]News, error) {
 	if key == "" {
 		return nil, errors.New("未配置新闻接口，报告仅依据行情")
 	}
@@ -45,8 +43,8 @@ func analyze(ctx context.Context, r Report, cfg AIConfig) (string,error) {
 	}
 	return res.Choices[0].Message.Content, nil
 }
-func notify(r Report) error {
-	token, chat := os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID")
+func notify(r Report,cfg RuntimeConfig) error {
+	token, chat := cfg.TelegramToken,cfg.TelegramChat
 	if token == "" || chat == "" {
 		return nil
 	}
@@ -54,12 +52,5 @@ func notify(r Report) error {
 	if len(msg) > 3800 {
 		msg = append(msg[:3800], []rune("\n…完整报告见 Web 后台")...)
 	}
-	var response struct {
-		OK bool `json:"ok"`
-	}
-	e := readJSON(context.Background(), "POST", "https://api.telegram.org/bot"+token+"/sendMessage", "", map[string]string{"chat_id": chat, "text": string(msg)}, &response)
-	if e == nil && !response.OK {
-		return errors.New("Telegram 返回失败")
-	}
-	return e
+	return sendTelegram(context.Background(),cfg,string(msg))
 }

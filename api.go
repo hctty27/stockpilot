@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 )
@@ -20,11 +19,12 @@ func fail(w http.ResponseWriter, status int, msg string) {
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }
+	if strings.HasPrefix(r.URL.Path,"/api/settings/runtime") { a.runtimeSettings(w,r);return }
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		write(w, 200, map[string]any{"stocks": a.state.Stocks, "reports": a.state.Reports, "busy": a.busy, "schedule": env("SCHEDULE_TIME", "08:00"), "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": os.Getenv("TAVILY_API_KEY") != ""})
+		write(w, 200, map[string]any{"stocks": a.state.Stocks, "reports": a.state.Reports, "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": a.runtimeLocked().TavilyKey != ""})
 	case r.Method == "POST" && r.URL.Path == "/api/stocks":
 		var s Stock
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s) != nil || !codeRE.MatchString(s.Code) || len([]rune(s.Name)) > 40 {
