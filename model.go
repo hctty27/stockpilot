@@ -48,6 +48,7 @@ type Report struct {
 	Company *CompanyContext `json:"company,omitempty"`
 	News       []News     `json:"news,omitempty"`
 	Analysis   string     `json:"analysis,omitempty"`
+	Decision *DecisionDashboard `json:"decision,omitempty"`
 	Research *ResearchReport `json:"research,omitempty"`
 	Model string `json:"model,omitempty"`
 }
