@@ -218,7 +218,7 @@ func fetchStockSectorLinkage(ctx context.Context,q MarketQuote,day string)(*Stoc
  bars,e:=fetchBoardDaily(ctx,matched.Code,day);if e!=nil{return nil,e}
  last:=bars[len(bars)-1].Close;five:=100*(last/bars[len(bars)-6].Close-1);ten:=100*(last/bars[len(bars)-11].Close-1)
  v:=&StockSectorLinkage{Day:day,Industry:matched.Name,BoardCode:matched.Code,Return5D:five,Return10D:ten,Source:"东方财富行业标签及板块日K"}
- if validSignal(matched.Change){x:=*matched.Change;v.IndustryChangePct=&x}
- if validSignal(q.Change)&&v.IndustryChangePct!=nil{x:=*q.Change;v.StockChangePct=&x;d:=x-*v.IndustryChangePct;v.RelativeDayPct=&d}
+ dayChange:=100*(last/bars[len(bars)-2].Close-1);v.IndustryChangePct=&dayChange
+ if validSignal(q.Change)&&q.AsOf!=""&&v.IndustryChangePct!=nil{if stamp,e:=time.Parse(time.RFC3339,q.AsOf);e==nil&&stamp.In(shanghaiNow().Location()).Format("2006-01-02")==day{x:=*q.Change;v.StockChangePct=&x;d:=x-*v.IndustryChangePct;v.RelativeDayPct=&d}}
  return v,nil
 }
