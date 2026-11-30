@@ -30,7 +30,7 @@ func readJSON(ctx context.Context, method, endpoint, key string, body any, out a
  err:=readJSONWithClient(ctx,client,method,endpoint,key,body,out)
  if err==nil||ctx.Err()!=nil{return err}
  var status *httpStatusError
- if errors.As(err,&status)&&status.code<500{return err}
+ if errors.As(err,&status)&&status.code<500&&status.code!=429{return err}
  if !errors.As(err,&status)&&!errors.Is(err,errExternalConnection){return err}
  timer:=time.NewTimer(600*time.Millisecond);defer timer.Stop()
  select{case <-ctx.Done():return ctx.Err();case <-timer.C:}
