@@ -217,10 +217,19 @@ func fetchAllAShareRows(parent context.Context) ([]map[string]json.RawMessage, e
 	if err != nil {
 		return nil, err
 	}
+	if total <= 0 || total > 8000 || len(first) == 0 {
+		return nil, errors.New("全市场首屏分页总数或数据无效")
+	}
 	pages := (total + allASharePageSize - 1) / allASharePageSize
 	pageRows := make([][]map[string]json.RawMessage, pages)
 	pageRows[0] = first
 	if pages == 1 {
+		if len(first) != total {
+			return nil, fmt.Errorf("全市场首屏快照不完整：取得 %d/%d", len(first), total)
+		}
+		if err := validateScreeningRowsIdentity(first); err != nil {
+			return nil, err
+		}
 		return first, nil
 	}
 
