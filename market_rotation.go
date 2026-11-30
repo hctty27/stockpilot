@@ -184,7 +184,7 @@ func fetchBoardDaily(ctx context.Context,code,day string)([]BoardDailyBar,error)
 func buildIndustryRotation(catalog []BoardPulse,histories map[string][]BoardDailyBar,day string)*IndustryRotation{
  out:=&IndustryRotation{Day:day,UniverseCount:len(catalog),Top5D:[]BoardRotation{},Bottom5D:[]BoardRotation{},Top10D:[]BoardRotation{},Bottom10D:[]BoardRotation{}}
  rows:=[]BoardRotation{}
- for _,b:=range catalog{bars:=histories[b.Code];if len(bars)<11||bars[len(bars)-1].Date!=day{continue};last:=bars[len(bars)-1].Close;five:=100*(last/bars[len(bars)-6].Close-1);ten:=100*(last/bars[len(bars)-11].Close-1);if !validSignal(&five)||!validSignal(&ten){continue};dayChange:=0.0;if validSignal(b.Change){dayChange=*b.Change};rows=append(rows,BoardRotation{Code:b.Code,Name:b.Name,ChangeTodayPct:dayChange,Return5D:five,Return10D:ten,AsOf:day})}
+ for _,b:=range catalog{bars:=histories[b.Code];if len(bars)<11||bars[len(bars)-1].Date!=day{continue};last:=bars[len(bars)-1].Close;five:=100*(last/bars[len(bars)-6].Close-1);ten:=100*(last/bars[len(bars)-11].Close-1);if !validSignal(&five)||!validSignal(&ten){continue};dayChange:=100*(last/bars[len(bars)-2].Close-1);rows=append(rows,BoardRotation{Code:b.Code,Name:b.Name,ChangeTodayPct:dayChange,Return5D:five,Return10D:ten,AsOf:day})}
  out.CoveredCount=len(rows);if out.UniverseCount>0{out.CoveragePct=100*float64(out.CoveredCount)/float64(out.UniverseCount)}
  sort.Slice(rows,func(i,j int)bool{if rows[i].Return5D==rows[j].Return5D{return rows[i].Code<rows[j].Code};return rows[i].Return5D>rows[j].Return5D})
  copyRows:=func(a []BoardRotation)[]BoardRotation{return append([]BoardRotation(nil),a...)}
