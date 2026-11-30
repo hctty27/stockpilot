@@ -267,7 +267,34 @@ func fetchAllAShareRows(parent context.Context) ([]map[string]json.RawMessage, e
 	if len(all) != total {
 		return nil, fmt.Errorf("全市场快照不完整：取得 %d/%d", len(all), total)
 	}
+	if err := validateScreeningRowsIdentity(all); err != nil {
+		return nil, err
+	}
 	return all, nil
+}
+
+func validateScreeningRowsIdentity(rows []map[string]json.RawMessage) error {
+	if len(rows) == 0 || len(rows) > 8000 {
+		return errors.New("全市场快照数量无效")
+	}
+	seen := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		code := strings.TrimSpace(quoteString(row["f12"]))
+		name := strings.TrimSpace(quoteString(row["f14"]))
+		if len(code) != 6 || name == "" {
+			return errors.New("全市场股票代码或名称缺失")
+		}
+		for _, digit := range code {
+			if digit < '0' || digit > '9' {
+				return errors.New("全市场包含非数字股票代码")
+			}
+		}
+		if seen[code] {
+			return errors.New("全市场股票代码重复，拒绝生成排名")
+		}
+		seen[code] = true
+	}
+	return nil
 }
 
 func validateScreeningSnapshotTime(rows []map[string]json.RawMessage, now time.Time) (time.Time, error) {
