@@ -54,6 +54,21 @@ func TestQuantFactorsFlatZeroVolumeIsFinite(t *testing.T) {
 	if _,err:=json.Marshal(q);err!=nil { t.Fatalf("non-JSON-safe factor result: %v",err) }
 }
 
+func TestQuantFactorsUpstreamGoldenSample(t *testing.T) {
+	closes:=make([]float64,28)
+	for i:=range closes { closes[i]=100+float64(i) }
+	q:=buildQuantFactors(quantFixture(closes,nil,0),"600519","golden")
+	wantMid:=117.5
+	wantStd:=math.Sqrt(33.25)
+	if math.Abs(q.BollMid-wantMid)>1e-10||math.Abs(q.BollUpper-(wantMid+2*wantStd))>1e-10||math.Abs(q.BollLower-(wantMid-2*wantStd))>1e-10 { t.Fatalf("BOLL population-standard-deviation mismatch: %+v",q) }
+	wantATR:=1-math.Pow(13.0/14.0,27)
+	if math.Abs(q.ATR14-wantATR)>1e-10 { t.Fatalf("ATR EMA seed/smoothing mismatch: got %.12f want %.12f",q.ATR14,wantATR) }
+	if q.DonchianHigh20==nil||*q.DonchianHigh20!=126||q.DonchianLow20==nil||*q.DonchianLow20!=107||q.DonchianSignal!="breakout_20_high" { t.Fatalf("Donchian prior-bar window mismatch: %+v",q) }
+	if q.ADX14==nil||math.Abs(*q.ADX14-100)>1e-10||q.PlusDI14==nil||math.Abs(*q.PlusDI14-100)>1e-10||q.MinusDI14==nil||*q.MinusDI14!=0 { t.Fatalf("Wilder ADX/DI mismatch: %+v",q) }
+	if q.MFI14==nil||math.Abs(*q.MFI14-100)>1e-10||q.OBVTrend!="rising"||q.KDJStatus!="overbought" { t.Fatalf("volume/oscillator factor mismatch: %+v",q) }
+	if q.QuantCompositeScore!=84||q.QuantRegime!="trending_bullish" { t.Fatalf("upstream-compatible composite mismatch: %+v",q) }
+}
+
 func TestQuantFactorsBreakoutAndNoLookahead(t *testing.T) {
 	closes:=make([]float64,60)
 	for i:=0;i<59;i++ { closes[i]=100+float64(i%5)*1.5 }
