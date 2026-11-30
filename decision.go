@@ -19,6 +19,7 @@ type DecisionDashboard struct {
  Levels *ActionLevels `json:"action_levels,omitempty"`
  Checklist *TradingChecklist `json:"trading_checklist,omitempty"`
  Fundamental *FundamentalReview `json:"fundamental_review,omitempty"`
+ Notices *NoticeReview `json:"notice_review,omitempty"`
  Date string `json:"date"`
  Dimensions []SignalDimension `json:"dimensions"`
  Score *int `json:"score,omitempty"`
@@ -97,6 +98,7 @@ func buildDecision(r Report)*DecisionDashboard{
  if len(r.News)==0{d.Risks=append(d.Risks,"未取得新闻检索结果")}
  if r.Company==nil||len(r.Company.Announcements)==0{d.Risks=append(d.Risks,"未取得公司公告索引")}
  d.Fundamental=buildFundamentalReview(r)
+ d.Notices=buildNoticeReview(r.Company)
  d.Checklist=buildTradingChecklist(r,d)
  return d
 }

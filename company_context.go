@@ -144,7 +144,7 @@ func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
 	}
 		if financeErr!=nil{c.Warnings=append(c.Warnings,"财务指标不可用："+financeErr.Error())}
 	if noticeErr!=nil{c.Warnings=append(c.Warnings,"公司公告不可用："+noticeErr.Error())}
-	if len(c.Announcements)>0{if n:=enrichNoticeDetails(ctxParent,c.Announcements);n>0{c.Warnings=append(c.Warnings,"部分公告正文首段不可用，保留标题及原文链接")}}
+	if len(c.Announcements)>0{if n:=enrichNoticeDetails(ctxParent,c.Announcements);n>0{c.Warnings=append(c.Warnings,"部分优先公告第一页摘录不可用，保留标题及原文链接")}}
 	c.FetchedAt=time.Now()
 	if len(c.Warnings)==0{companyContextCache.put(code,c,time.Now())}
 	return c

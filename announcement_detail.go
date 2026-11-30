@@ -4,6 +4,7 @@ import(
  "context"
  "errors"
  "net/url"
+ "sync"
  "strings"
  "time"
 )
@@ -32,15 +33,27 @@ func fetchNoticeDetail(ctx context.Context,a Announcement)(Announcement,error){
 }
 func enrichNoticeDetails(ctx context.Context,rows []Announcement)int{
  ctx,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
+ indices:=noticeDetailOrder(rows)
  failures:=0
- for i:=range rows{
-  if i>=3{break}
-  rows[i].ExcerptStatus="unavailable"
-  if ctx.Err()!=nil{failures++;continue}
-  attempt,stop:=context.WithTimeout(ctx,3*time.Second)
-  v,e:=fetchNoticeDetail(attempt,rows[i]);stop()
-  if e!=nil{failures++;continue}
-  rows[i]=v
+ // At most five requests, two concurrent; all workers joined before caching.
+ for start:=0;start<len(indices);start+=2{
+  end:=start+2;if end>len(indices){end=len(indices)}
+  var wg sync.WaitGroup
+  results:=make(chan bool,end-start)
+  for _,i:=range indices[start:end]{
+   rows[i].ExcerptStatus="unavailable"
+   wg.Add(1)
+   go func(i int){
+    defer wg.Done()
+    if ctx.Err()!=nil{results<-false;return}
+    attempt,stop:=context.WithTimeout(ctx,3*time.Second)
+    v,e:=fetchNoticeDetail(attempt,rows[i]);stop()
+    if e!=nil{results<-false;return}
+    rows[i]=v;results<-true
+   }(i)
+  }
+  wg.Wait();close(results)
+  for ok:=range results{if !ok{failures++}}
  }
  return failures
 }

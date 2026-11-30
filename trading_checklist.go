@@ -75,7 +75,9 @@ func buildTradingChecklist(r Report,d *DecisionDashboard)*TradingChecklist{
 	status,detail:=checkNewsFreshness(r)
 	add("news","新闻时效与风险核查",status,detail)
 	if r.Company==nil||len(r.Company.Announcements)==0{add("announcement","公告风险核查","unknown","未取得公告索引，不代表没有公告风险")}else{
-		add("announcement","公告风险核查","watch",fmt.Sprintf("取得 %d 条公告索引，需核查原文及重大事项，不能自动排除风险",len(r.Company.Announcements)))
+		detail:=fmt.Sprintf("取得 %d 条公告索引，需核查原文及重大事项，不能自动排除风险",len(r.Company.Announcements))
+		if d.Notices!=nil{detail+=fmt.Sprintf("；其中 %d 条标题触发优先核查",d.Notices.PriorityCount)}
+		add("announcement","公告风险核查","watch",detail)
 	}
 	return c
 }
