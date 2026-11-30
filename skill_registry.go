@@ -21,7 +21,7 @@ var builtinSkillFiles embed.FS
 const (
 	maxSkillFiles        = 100
 	maxSkillFileBytes    = 64 << 10
-	maxSkillInstructions = 10 << 10
+	maxSkillInstructions = 10000
 )
 
 var skillIDPattern = regexp.MustCompile("^[a-z][a-z0-9_]{1,63}$")
