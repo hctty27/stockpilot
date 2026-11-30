@@ -71,6 +71,7 @@ func (a *App) run(jobs []Report) {
 				chips,chipErr:=fetchChipDistribution(chipCtx,r.Stock.Code,r.Bars[len(r.Bars)-1])
 				chipCancel()
 				if chipErr!=nil {r.Warning=appendWarning(r.Warning,"筹码估算不可用："+chipErr.Error())} else {r.Decision.Chips=chips}
+				r.Decision.Checklist=buildTradingChecklist(r,r.Decision)
 			}
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
