@@ -185,7 +185,7 @@ func backtestSignal(in *BacktestStockInput,index int,key string)string{
 }
 func maxAffordableLots(c BacktestConfig,cash,target,price float64,sell bool)int64{
  if !positiveFinite(price)||cash<=0||target<=0{return 0}
- limit:=math.Min(cash,target);maxLots:=int64(math.Floor(limit/(price*100)))
+ limit:=math.Min(cash,target);lots:=math.Floor(limit/(price*100));if lots>1e7{lots=1e7};maxLots:=int64(lots)
  lo,hi:=int64(0),maxLots
  for lo<hi{
   mid:=lo+(hi-lo+1)/2;gross:=float64(mid*100)*price;fees:=backtestFees(c,gross,false).Total
