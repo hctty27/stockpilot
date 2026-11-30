@@ -16,6 +16,7 @@ type DecisionDashboard struct {
  Version string `json:"version"`
  Technical *TechnicalContext `json:"technical_context,omitempty"`
  Chips *ChipDistribution `json:"chip_distribution,omitempty"`
+ Levels *ActionLevels `json:"action_levels,omitempty"`
  Date string `json:"date"`
  Dimensions []SignalDimension `json:"dimensions"`
  Score *int `json:"score,omitempty"`
@@ -60,6 +61,7 @@ func buildDecision(r Report)*DecisionDashboard{
  for k:=n-14;k<n;k++{b:=r.Bars[k];prev:=r.Bars[k-1].Close;d.ATR14+=math.Max(b.High-b.Low,math.Max(math.Abs(b.High-prev),math.Abs(b.Low-prev)))}
  d.ATR14/=14;d.ATRPercent=100*d.ATR14/last.Close
  d.Technical=buildTechnicalContext(r.Bars,i)
+ d.Levels=buildActionLevels(r,d)
  if d.Technical!=nil&&d.Technical.ChaseRisk!=nil&&*d.Technical.ChaseRisk{d.Risks=append(d.Risks,"收盘价高于MA5超过5%（固定规则阈值），关注追高风险")}
  tech:=evaluateDimension("technical",[]signalRule{{"收盘价相对MA20",numptr(last.Close-i.MA20),0},{"MA5相对MA10",numptr(i.MA5-i.MA10),0},{"MA10相对MA20",numptr(i.MA10-i.MA20),0},{"MACD柱",numptr(i.MACD),0}},4)
  var f FinancialPeriod
