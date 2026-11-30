@@ -176,7 +176,7 @@ func fetchBoardDaily(ctx context.Context,code,day string)([]BoardDailyBar,error)
  var response struct{Data *struct{Code string `json:"code"`;Klines []string `json:"klines"`} `json:"data"`}
  endpoint:="https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode()
  if e:=readJSONWithClient(ctx,client,"GET",endpoint,"",nil,&response);e!=nil{return nil,e}
- if response.Data==nil||(response.Data.Code!=""&&response.Data.Code!=code){return nil,errors.New("行业板块日K代码不匹配")}
+ if response.Data==nil||(response.Data.Code!=""&&response.Data.Code!=code&&response.Data.Code!="90."+code){return nil,errors.New("行业板块日K代码不匹配")}
  bars,e:=parseBoardDaily(response.Data.Klines,day);if e!=nil{return nil,e}
  boardHistoryCache.Lock();boardHistoryCache.values[key]=struct{at time.Time;bars []BoardDailyBar}{time.Now(),append([]BoardDailyBar(nil),bars...)};boardHistoryCache.Unlock()
  return bars,nil
