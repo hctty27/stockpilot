@@ -79,3 +79,14 @@ func TestBacktestMarketDataRejectsMismatchedSeries(t *testing.T){
  data:=inputs[0].Data;data.Raw[10].Date="2026-03-01"
  if validateBacktestMarketData(data)==nil{t.Fatal("mismatched raw/adjusted dates accepted")}
 }
+
+func TestIndependentStrategySimulationUsesSeparateSignalStream(t *testing.T){
+ cfg,inputs,cal:=backtestFixture()
+ inputs[0].Signals=nil
+ own:=make([]string,len(inputs[0].Data.Adjusted));own[69]="buy";own[70]="sell"
+ inputs[0].StrategySignals=map[string][]string{"bull_trend":own}
+ result,e:=simulateStrategyBacktestFor(cfg,inputs,cal,"bull_trend")
+ if e!=nil{t.Fatal(e)}
+ if len(result.Trades)!=1||result.Metrics.ClosedTrades!=1||result.Metrics.Signals!=2{t.Fatalf("individual strategy stream ignored: %+v",result.Metrics)}
+ if _,e=simulateStrategyBacktestFor(cfg,inputs,cal,"unknown");e==nil{t.Fatal("missing strategy stream accepted")}
+}
