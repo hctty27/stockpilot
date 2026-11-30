@@ -151,7 +151,7 @@ func buildTushareChipDistribution(chips,daily tushareTable,code string,reference
  }
  if len(points)==0||!positiveFinite(total){return nil,errors.New("Tushare CYQ 有效筹码为空")}
  sort.Slice(points,func(i,j int)bool{return points[i].price<points[j].price})
- out:=&ChipDistribution{Source:"Tushare cyq_chips",Method:"tushare-cyq-chips-v1",Date:reference.Date,Bins:make([]ChipBin,0,len(points))}
+ out:=&ChipDistribution{Source:"Tushare cyq_chips",Method:"tushare-cyq-chips-v1",Date:reference.Date,Days:1,Bins:make([]ChipBin,0,len(points))}
  mean,profit,cumulative:=0.0,0.0,0.0
  quantile:=func(target float64)float64{sum:=0.0;for _,p:=range points{sum+=100*p.weight/total;if sum+1e-10>=target{return p.price}};return points[len(points)-1].price}
  for _,p:=range points{
