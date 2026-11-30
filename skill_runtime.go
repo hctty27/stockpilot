@@ -75,7 +75,7 @@ type SkillTask struct {
 type skillAgentResponse struct {
 	SkillID    string   `json:"skill_id"`
 	Signal     string   `json:"signal"`
-	Confidence float64  `json:"confidence"`
+	Confidence *float64 `json:"confidence"`
 	Summary    string   `json:"summary"`
 	Evidence   []string `json:"evidence"`
 	Risks      []string `json:"risks"`
@@ -423,13 +423,16 @@ func parseSkillAgentOpinion(raw string, skill SkillDefinition) (SkillOpinion, er
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return SkillOpinion{}, errors.New("Skill 响应包含多余 JSON 内容")
 	}
-	if response.SkillID != "" && response.SkillID != skill.Name {
+	if response.SkillID != skill.Name {
 		return SkillOpinion{}, errors.New("Skill 响应标识与任务不一致")
+	}
+	if response.Confidence == nil || response.Evidence == nil || response.Risks == nil {
+		return SkillOpinion{}, errors.New("Skill 响应缺少 confidence、evidence 或 risks 字段")
 	}
 	signal := normalizeSkillSignal(response.Signal)
 	opinion := SkillOpinion{
 		SkillID: skill.Name, DisplayName: skill.DisplayName, Signal: signal,
-		Confidence: response.Confidence, Summary: strings.TrimSpace(response.Summary),
+		Confidence: *response.Confidence, Summary: strings.TrimSpace(response.Summary),
 		Evidence: response.Evidence, Risks: response.Risks,
 	}
 	if err := validateSkillOpinion(opinion); err != nil {
