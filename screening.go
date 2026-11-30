@@ -757,6 +757,15 @@ func (a *App) runScreening(run ScreeningRun) {
 	}
 	run.AsOf = snapshotAt.Format(time.RFC3339)
 	snapshotDate := snapshotAt.Format("2006-01-02")
+	now := shanghaiNow()
+	if snapshotDate < expectedCompletedDay(now, a.calendar) {
+		failRun(errors.New("全市场快照未覆盖最新已完成交易日"))
+		return
+	}
+	if tradingSession(now) && now.Sub(snapshotAt) > 20*time.Minute {
+		failRun(errors.New("交易时段内全市场快照超过 20 分钟未更新"))
+		return
+	}
 	run.Stage = "hard_filter"
 	persist()
 
