@@ -33,7 +33,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		write(w, 200, map[string]any{"stocks": a.state.Stocks, "portfolio":summarizePortfolio(a.state), "reports": summarizeReports(a.state.Reports), "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": newsConfigured(a.runtimeLocked())})
+		write(w, 200, map[string]any{"stocks": a.state.Stocks, "portfolio":summarizePortfolio(a.state), "reports": summarizeReports(a.state.Reports), "busy": a.busy || a.screeningBusy, "screening_busy": a.screeningBusy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": newsConfigured(a.runtimeLocked())})
 	case r.Method=="GET" && strings.HasPrefix(r.URL.Path,"/api/reports/"):
 		id:=strings.TrimPrefix(r.URL.Path,"/api/reports/")
 		for _,report:=range a.state.Reports{if report.ID==id{write(w,200,report);return}}
