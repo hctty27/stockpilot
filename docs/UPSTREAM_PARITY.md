@@ -1,82 +1,192 @@
-# StockPilot 上游功能一致性审计
+# StockPilot 上游功能差异审计
 
-审计基线：StockPilot `main`（合并 P0.1–P0.10 后）与 `ZhuLinsen/daily_stock_analysis` 当前公开主线（本轮检索到 v3.34.0 release）。
+审计日期：2026-11-30（Asia/Shanghai）
 
-## 结论
+## 1. 审计基线与结论
 
-StockPilot **不是上游的等价 Go 移植版**。它是以 A 股、单进程、轻量 Web 工作台为目标的独立 Go 实现，已经覆盖若干上游核心投研环节，但数据源、算法、市场覆盖、Agent 编排和客户端能力仍有明显差异。CI 通过只证明仓库测试和构建通过，不证明外部行情接口在用户生产网络中可用，也不证明算法输出与上游完全一致。
+| 项目 | 基线 |
+|---|---|
+| StockPilot | main，ca7219b4426cba9fceb9763be62e56f805727ec7 |
+| 上游正式版 | ZhuLinsen/daily_stock_analysis v3.35.0，2026-11-16 |
+| 上游最新主线 | 88b577ea1c8a94599ae5748b5b71c77ceb542bc0，2026-11-29 |
+| v3.35.0 到上游 main | ahead 98 commits，behind 0 |
 
-## 功能对照
+本审计同时检查上游 v3.35.0 发布说明、v3.35.0 到 main 的提交差异、当前 main 的 README/功能文档/核心源码，以及 StockPilot main 的 README、功能文档、API 路由和 Go 源码。
 
-| 领域 | StockPilot 当前实现 | 上游公开能力 | 一致性判断 |
+注意：98 commits 是提交数量，不是 98 项新功能，其中包含修复、重构、文档、CI 和体验优化。本报告只把能确认的用户能力纳入功能对照。代码目录或文件存在不等于生产环境已验证；外部供应商是否可用仍需在用户部署环境实测。
+
+### 总结
+
+**StockPilot 已经拥有自己的 A 股基础投研、报告、多角色分析、持仓流水和策略回测能力，但它不是上游的等价 Go 移植版，也尚未覆盖上游当前主线的完整核心能力。**
+
+当前最大的功能缺口不是再增加几个技术指标，而是：
+1. 全市场量化选股和候选晋升漏斗；
+2. 可路由、可配置、可评估的 Skill / Agent 系统；
+3. 持久化决策信号、后验结果与策略权重反馈闭环；
+4. ETF 双动量轮动；
+5. 实时告警中心和组合风险暴露；
+6. 多市场及更完整的数据源能力。
+
+## 2. 状态定义
+
+- **已实现**：StockPilot 已有可用的同类基础功能，且核心用户流程基本成立；不代表算法或数据口径与上游完全相同。
+- **部分实现**：有相关实现，但市场范围、流程深度、数据质量、持久化、可配置性或算法语义明显窄于上游。
+- **未实现**：当前 main 中没有可确认的端到端同类能力。
+- **无需移植**：上游项目工程或生态实现细节，不属于 StockPilot 的产品目标；如有需要，使用 Go 原生方式实现等价能力即可。
+
+## 3. 功能差异矩阵
+
+| 功能领域 | 上游当前 main 的能力 | StockPilot 当前 main 的能力 | 状态 |
 |---|---|---|---|
-| 日线行情 | 腾讯前复权、东方财富前复权、可选 Tushare；A 股为主 | AkShare、Baostock、YFinance、Tushare、Pytdx、Longbridge、Futu、TickFlow 等多市场数据源 | 部分覆盖，数据源链不同 |
-| 实时行情 | 东方财富主源，腾讯/新浪备用；不拼接不同来源报价字段 | 多市场实时行情及多 Provider 路由 | 部分覆盖 |
-| 技术指标 | Go 计算 MA、MACD、RSI、ATR、均线乖离、成交量倍数；P1.3 新增 BOLL、Donchian、ATR/HV/VCP、KDJ、Wilder ADX、OBV/VWAP/MFI、ROC、60日回撤和 Sharpe 的独立快照 | 技术 Agent 工具调用、量价分析、形态和多因子工具 | 核心日线因子已覆盖一组上游 QuantFactorResult；仍需与上游固定样本逐项黄金值对照，不能声称完整投研体系一致 |
-| 财务与公告 | 东方财富财务摘要、有限公告索引及正文摘录 | 多 Provider 基本面、公告和研究上下文 | 部分覆盖 |
-| 新闻 | Tavily、Brave、博查、SerpAPI、MiniMax、SearXNG 可选链路 | 多新闻源、社交情绪及情报聚合 | 部分覆盖 |
-| 筹码分布 | 原先为日线换手率模型估算；本分支新增可选 Tushare `cyq_chips` 原始数据，失败回退估算 | Tushare CYQ、妙想等 Provider，带数据源优先级和熔断 | 本分支合并后更接近，但仍缺妙想等 Provider |
-| 市场复盘 | 指数成分广度、沪深京 A 股全市场快照；东方财富失败时可选 Tushare stock_basic + daily 收盘数据回退；行业 5/10 日轮动、概念/行业涨跌榜 | 多市场复盘、TickFlow/SW1 行业结构和市场情绪 | A 股部分覆盖，Tushare 回退不是实时数据，数据源及维度仍不完全一致 |
-| 规则评分 | 技术/财务/资金/市场四维规则分，固定权重及输入完整度门槛 | DecisionSignal、策略配置、历史表现与评估 | 不同算法，不等价 |
-| 买卖参考 | MA/ATR/历史区间生成假设性回踩场景 | 技术 Agent 与多策略决策框架 | 不等价，StockPilot 不是上游策略引擎 |
-| AI 分析 | 单次报告；五角色多 Agent；受限 `read_role_evidence` Function Calling、风险拦截和方向审计 | 多 Agent、丰富工具注册表、策略问股、多轮协商和自我审查 | 基础多 Agent 与单一只读工具已覆盖；完整上游 Agent 体系仍有明显差距 |
-| 回测/评估 | 报告后第 1/3/5/10/20 个有效日收益观察；不是策略回测 | 回测、策略评估、决策信号结果追踪 | 不等价 |
-| 持仓与交易 | 手动持仓、交易流水、移动加权成本 | 持仓、导入及更广的组合功能 | 部分覆盖 |
-| 客户端/通知 | 轻量 Web、Telegram | Web/桌面、Bot、API、企业微信/飞书/Discord/Slack/邮件等 | 明显缺口 |
-| 市场范围 | 当前重点为沪深京 A 股 | A 股、港股、美股、日股、韩股、台股及 ETF | 明显缺口 |
+| A 股基础分析与报告 | 单股/批量分析、结构化报告、市场与事件上下文 | 自选股分析、AI 报告、报告历史、结构化报告展示 | 已实现（基础闭环） |
+| 行情与 K 线 | 多市场、多 Provider、实时/历史行情、统一市场身份和质量元数据 | A 股为主；腾讯、东方财富、新浪、可选 Tushare；前复权/原始行情路径 | 部分实现 |
+| 数据源路由与能力中心 | Provider 优先级、按能力检测、来源健康、质量/降级诊断和多市场路由 | 有 Provider fallback、缓存、source-health HTTP/JSON 调用计数；没有上游同等级的数据能力目录和完整 Provider 路由 | 部分实现 |
+| 技术指标与量化因子 | 量化因子库、版本化 Factor Contract、因子快照和质量字段；多个消费端复用统一计算 | MA、MACD、RSI、ATR、BOLL、Donchian、HV/VCP、KDJ、ADX、OBV、VWAP、MFI、ROC、回撤、Sharpe 等自有 Go 因子 | 部分实现 |
+| 财务与基本面 | 多 Provider 基本面聚合、估值/成长/盈利/机构/资金流等上下文，失败可降级 | 东方财富财务摘要和最近八个报告期的部分财务指标；部分资金流字段 | 部分实现 |
+| 新闻、公告和事件情报 | 多搜索源、公告/事件、热点、社交情绪等可组合情报链路 | Tavily、Brave、博查、SerpAPI、MiniMax、SearXNG 可选新闻源；东方财富公告索引及有限正文摘录 | 部分实现 |
+| 筹码分布 | Tushare CYQ、妙想等 Provider 及数据源优先级 | 可选 Tushare cyq_chips 原始筹码；不可用时回退东方财富换手率估算，并标记估算 | 部分实现 |
+| A 股市场复盘 | 市场广度、情绪、市场结构、行业/风格轮动、结构化复盘计划 | A 股全市场快照、指数成分广度、行业 5/10 日轮动、概念/行业榜单、盘后复盘 | 部分实现 |
+| 市场情绪历史快照 | 独立 MarketSentimentSnapshot、涨跌停池及历史序列 | 有当次市场脉冲/涨跌停相关快照；没有同等的独立持久化情绪快照和查询体系 | 部分实现 |
+| 全市场量化选股 | Screening Engine、多策略 YAML、硬过滤、因子评分、候选排名、LLM 重排、Why Selected/Why Now、热点与候选漏斗 | 只有自选股搜索和手动添加；没有全市场选股管线 | 未实现 |
+| 候选晋升与深度分析漏斗 | 选股历史、候选晋升自选、批量提交深度分析，并保留来源与理由 | 没有候选池、选股运行历史及晋升流程 | 未实现 |
+| ETF 双动量轮动 | 规则化双动量、多因子评分、反波动率配权、交易成本回测、年度比较、参数扫描和风险指标 | market_rotation.go 是行业/板块轮动，不是 ETF 轮动；没有 ETF 双动量组合引擎 | 未实现 |
+| 基础多 Agent 分析 | 多阶段 Agent、工具注册表、阶段状态、并行调度、失败降级 | single / multi / multi_tools；技术、基本面、资金市场、新闻公告、风险五角色；受限只读 read_role_evidence 工具 | 部分实现 |
+| Skill / 策略技能系统 | Skill 注册、路由、执行、调度、聚合、工具调用、策略问股和自定义 Skill | 有五种确定性策略规则和五角色 Agent；没有通用 Skill Registry、SkillRouter、Skill bundle / YAML 执行器 | 部分实现 |
+| 多策略辩论与自我审查 | Supporting/Opposing 观点分组、冲突检测、Mediator、自我审查、修订投影和多轮 deliberation | 有方向合成、冲突隔离、风险拦截和最终方向审计；没有完整策略观点证据链及多轮辩论 | 部分实现 |
+| 结构化决策信号 | DecisionSignal 持久化、动作/置信度/期限/市场阶段、状态生命周期、去重、失效和 reassess | 有四维规则评分和报告内策略方向快照；没有独立 DecisionSignal 生命周期、状态 API 和完整去重契约 | 部分实现 |
+| 决策后验评估与权重反馈 | 独立 outcome 记录、按策略/期限统计、用户反馈、历史样本、达到门槛后的有界权重调整 | 有报告前向收益观察、五策略方向统计和 30 个有效样本门槛；数据依赖保留报告，没有独立不可变 outcome 存储，也没有自适应权重反馈 | 部分实现 |
+| 历史报告表现验证 | AI 建议与后续行情验证，并有独立策略结果评估 | 已有第 1/3/5/10/20 个有效交易日收益观察和五日方向命中统计 | 已实现（基础观察，不等价） |
+| 组合策略撮合回测 | 策略回测服务、量化指标、ETF 轮动回测、参数敏感性和年度分析 | 已有五种确定性策略的 A 股资金曲线撮合：下一有效开盘执行、T+1、费用/滑点、涨跌停锁板、持仓盯市、MDD、Sharpe、胜率、Profit Factor 等 | 部分实现（有自己的回测引擎，但策略范围与上游不同） |
+| 持仓与交易流水 | 多账户/多市场持仓、导入、交易记录和组合服务 | 手动持仓、交易流水、移动加权成本、已实现盈亏和报价估值 | 部分实现 |
+| 券商持仓导入 | Futu OpenD 组合/持仓接入及导入服务 | 没有券商账户连接和持仓同步 | 未实现 |
+| 组合风险与暴露 | 持仓风险旗标、集中度、行业/市场/币种暴露、FX 质量、回撤和价格质量诊断 | 只有有限的自选持仓估值、浮盈亏和集中度参考；没有完整组合风险服务和暴露看板 | 部分实现 |
+| 实时告警中心 | 可配置告警规则、指标条件、持仓/自选/市场范围、触发历史、通知结果和持久化冷却 | 有自选股价格涨跌阈值监控和盘后市场复盘；没有通用规则中心、触发历史及完整冷却体系 | 部分实现 |
+| 跨资产/宏观上下文 | 可选跨资产 Provider、风险偏好、宏观与市场关联上下文 | 没有独立跨资产上下文服务 | 未实现 |
+| 结构化 ResearchArtifact | Thesis、Evidence、Invalidation Conditions、Next Actions、数据质量与来源时间 | 有 AI 报告和有限结构化字段；没有独立、版本化的研究产物契约 | 未实现 |
+| 通知渠道 | 企业微信、飞书、Telegram、Discord、Slack、钉钉、邮件及多种推送服务/自定义 Webhook | Telegram 推送 | 部分实现 |
+| Bot / 会话入口 | 多平台 Bot、策略问股、历史会话、深度研究等命令 | 没有独立 Bot 命令体系；主要通过 Web 和 Telegram 报告推送 | 未实现（Bot 产品能力） |
+| REST API | 版本化 FastAPI API、Schema、认证、健康状态、研究/选股/组合等端点 | 有内部 JSON HTTP API，覆盖自选、报告、分析、持仓、流水、回测、设置等 | 部分实现 |
+| MCP | 可选只读 stdio MCP 服务，封闭工具面 | 没有 MCP Server | 未实现 |
+| 智能导入 | 图片/Vision、CSV/Excel、剪贴板导入和置信度确认 | 没有图片、文件和剪贴板批量导入 | 未实现 |
+| 多市场 | A 股、港股、美股、日股、韩股、台股、澳股及 ETF；按市场定义行情、日历和策略边界 | 当前核心逻辑为沪深京 A 股 | 未实现 |
+| AI 模型协议 | 原生多协议 HTTP/SSE transport、渠道路由、模型 fallback，当前主线已移除 LiteLLM 依赖 | OpenAI Chat Completions 兼容接口 | 部分实现 |
+| Agent 轨迹评估 | Golden samples、工具命中、阶段轨迹、股票范围诊断及离线评估入口 | 有单元测试和集成测试，没有同等的 Agent trajectory eval 数据集与评估运行器 | 未实现 |
+| 桌面客户端 | Electron 桌面端、自动更新、启动诊断及恢复 UI | 仅 Web 工作台 | 未实现（非当前部署目标） |
 
-## 本轮已修复的算法差异
+## 4. StockPilot 已经具备、应保留的能力
 
-- 当配置 `TUSHARE_TOKEN` 时，优先请求 Tushare `cyq_chips`，并以同日 Tushare `daily.close` 校验价格基准。
-- 原始筹码指标按上游 Tushare 计算口径：价格升序、percent 归一化、价格小于等于收盘价的占比作为获利比例、percent 加权平均成本、15/85 与 5/95 百分位计算 70%/90% 成本区间及集中度。
-- 不允许将 Tushare 未复权收盘价与 StockPilot 报告日线的复权价格基准混用；同日价格不匹配即拒绝原始 CYQ。
-- Tushare 未配置、无权限、数据尚未更新或请求失败时，回退原有东方财富换手率模型，并在报告和 UI 明确标记为估算，不伪装成上游 CYQ。
-- 原始数据接口最大 6000 行，解析器对字段缺失、重复字段、股票代码、交易日期、价格、占比和行数做校验。
+以下是 StockPilot 已有的实质性能力，不应为了追齐上游而推倒重做：
 
-## P1.4 第一阶段
+1. Go 单进程、SQLite 持久化、原生 Web UI；无需引入 Python、Node 或 Redis 作为生产运行时。
+2. A 股自选股、搜索、行情快照、日线和财务/公告上下文。
+3. 多新闻源 fallback、行情来源健康统计、外部 JSON 完整性校验。
+4. Tushare 原始 CYQ 筹码计算及估算降级，价格基准不匹配时拒绝混用。
+5. A 股市场广度、行业/概念榜单和 5/10 日行业轮动。
+6. 五角色 AI 分析、受限只读 Function Calling、风险角色失败/方向分歧时的保守拦截。
+7. 五种确定性策略规则：多头趋势、唐奇安趋势、布林收口突破、RSI/KDJ 均值回归、VCP 突破。
+8. 五策略组合撮合回测，已覆盖费用、滑点、T+1、涨跌停锁板、仓位约束和资金曲线。
+9. 手动持仓、交易流水和移动加权成本。
+10. 历史报告的前向收益观察、策略方向分组统计。
+11. Telegram 推送、盘后复盘和自选股价格监控。
+12. 单进程数据源健康统计和 Docker 部署。
 
-本次新增五种参考上游 YAML 交易策略的确定性 Go 规则，以及可审计的方向观点合成、冲突隔离和日线风险拦截。并非上游自然语言 Skill 执行器；新增基于保留报告的策略效果统计（每股每信号日每版本去重，按策略/窗口分桶，30 个有效方向样本门槛）。尚未实现自定义 YAML、Agent 路由、全市场选股、持仓相关动作、独立不可变 outcome 存储、完整撮合回测和权重反馈。所有阈值未回测校准。
+### 两个容易混淆的边界
 
-## 仍需单独验收的事项
+- StockPilot 的 market_rotation.go 是行业/板块轮动，不是上游 ETF 双动量轮动。
+- StockPilot 同时有两类回测：backtest.go 是历史 AI 报告的前向收益观察；backtest_engine.go 是五种自有规则的组合撮合模拟。两者均不能被宣传为与上游完整策略体系等价。
 
-1. 使用用户自己的 Tushare Token 在部署环境实测 `cyq_chips` 权限、更新时点和限流；代码测试不能代替真实账号联调。
-2. 市场广度有 Tushare `daily + stock_basic` 收盘数据回退，但它不是实时行情，不提供逐股票盘中时间戳；仍未接入 TickFlow 实时全市场 Universe。
-3. 涨跌停估算对 IPO 无涨跌幅限制、风险警示板规则变更等特殊情况仍需进一步校准。
-4. 技术指标需要选定统一的行情样本、复权口径和初始化窗口，与上游/第三方库逐项做数值黄金样本对照。
-5. 行业归属依赖供应商行业标签，尚未建立可追溯的成分股历史映射。
-6. AI 单次分析与上游多 Agent 策略问股不是同一能力；如要追齐，需要单独设计工具权限、预算、超时、会话状态和评估集。
-7. 当前历史收益观察不是撮合回测，不包含手续费、滑点、涨跌停成交约束和组合资金曲线。
+## 5. v3.35.0 之后上游 main 的新增核心差异
 
-## 开发原则
+v3.35.0 到 2026-11-29 main 的 98 次提交中，确认与投研核心直接相关的变化包括：
 
-- 不为了“功能数量相同”而直接复制上游 Python 架构；保留 StockPilot 的 Go 单进程和轻量部署目标。
-- 对每个声称“与上游一致”的算法，必须明确来源、字段、价格口径、日期、公式和缺失数据行为，并提供固定样本测试。
-- 外部数据源只在权限、日期、代码和价格口径校验通过后参与报告；否则明确降级，不把估算伪装成原始数据。
-- 未完成真实环境联调前，不宣称生产数据源已验收。
+| 上游变化 | 当前上游能力 | StockPilot 差异 |
+|---|---|---|
+| 选股候选晋升漏斗（#2577） | 选股候选可晋升自选并提交批量分析 | 没有选股候选池 |
+| 多空证据辩论（#2562） | 飞书结构化卡片与条件触发多空证据辩论 | 只有五角色基础综合和风险拦截 |
+| 跨资产上下文（#2542） | 可选 cross-asset-v1 风险偏好上下文 | 未实现 |
+| A 股收盘情绪快照（#2538） | 独立市场情绪快照 | 只有市场脉冲类上下文 |
+| 结构化市场复盘（#2440） | 分化诊断、权重贡献、风格轮动、催化消化和次日计划 | 只有基础指数/行业复盘 |
+| 量化因子与五套经典策略（#2664） | 因子库、五套内置策略和策略选择器 | 有五个自有确定性规则，但不是完整 Skill / 策略选择器 |
+| ETF 轮动增强（#2668） | 多因子评分、反波动率配权、个券诊断与回测风险指标 | 未实现 ETF 轮动 |
+| 回测量化看板（#2666） | Sharpe、回撤、胜率等量化分析 | 有自有回测指标，缺少上游同一分析模型与页面能力 |
+| 选股量化交互（#2667） | 因子筛选、指标拆解和排序交互 | 未实现 |
+| Futu 市场扩展（#2654） | Futu OpenD 支持美股和 A 股市场 | 未实现券商 Provider |
+| 澳股支持（#2652） | 澳股市场路由、复盘和分享图 | 未实现多市场 |
+| 原生 LLM 传输（#2682/#2683/#2689） | 四协议 HTTP/SSE transport，移除 LiteLLM 并补充原生 Provider | 仅 OpenAI Chat Completions 兼容 |
+| 只读 MCP（#2583） | stdio MCP 封闭只读工具面 | 未实现 MCP |
+| Agent 稳定性（#2680） | 单/多 Agent 容错和多语言一致性增强 | 有本地超时、降级和角色状态，但缺少完整上游编排契约 |
+| 桌面诊断恢复（#2684） | 桌面启动诊断、恢复 UI 和 macOS 安装器 | 无桌面客户端 |
 
-## 参考
+上游当前 main 的市场支持边界应以 docs/market-support.md 为准；不是每个市场都具备 A 股相同的财务、板块、资金流、市场宽度和组合能力。支持某个市场不等于该市场所有数据能力完整。
 
-- 上游项目：https://github.com/ZhuLinsen/daily_stock_analysis
-- 上游 v3.34.0 发布记录：https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.34.0
-- 上游妙想筹码 Provider：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/miaoxiang_fetcher.py
-- 上游 Tushare CYQ 算法：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/tushare_fetcher.py
-- Tushare 每日筹码分布功能说明：https://tushare.pro/document/1?doc_id=291
-- Tushare 特色数据权限与积分说明：https://tushare.pro/document/1?doc_id=290（筹码分布属于特色数据，需核对账户实际权限）
+## 6. 建议补齐顺序
 
-## P1.5：受限多 Agent 与只读工具
+### P0：形成完整投研闭环
 
-StockPilot 支持 `single`、`multi`、`multi_tools` 三种模式，AI 设置页保存的模式写入 SQLite AI 配置并对新报告立即生效；只有旧配置缺少模式字段时才回退读取 `AI_AGENT_MODE`。普通多 Agent 由技术、基本面、资金市场、新闻公告、风险五个角色组成，最多 3 并发、单角色 15 秒、阶段 35 秒，并为最终报告预留时间。
+1. **智能选股引擎**：先实现 A 股全市场快照、硬过滤、因子评分、候选排名、选股运行历史、入选理由、候选晋升自选和批量深度分析。初期不必复制上游 Python 服务结构。
+2. **DecisionSignal 决策信号**：将报告中的动作、置信度、期限、市场阶段、证据、失效条件和状态生命周期独立持久化；提供查询、去重、失效和复核接口。
+3. **Outcome 反馈闭环**：将信号样本与结果独立保存，记录数据截止时间和结果口径；增加用户反馈、样本门槛和有界策略权重反馈。不得直接用重叠报告样本冒充独立交易。
+4. **Skill / Agent 编排**：从通用 Skill 契约、Router、Executor、Aggregator、冲突检测、Mediator、自我审查和多轮辩论逐步实现；保留当前只读工具边界，不开放任意命令或自动交易。
+5. **ETF 双动量**：独立实现 ETF Universe、复权价格、动量/波动因子、反波动率权重、再平衡、交易成本、年度收益、参数扫描和数据质量告警。
 
-`multi_tools` 为每个有证据的角色开放唯一的无参数 `read_role_evidence` Function Calling。工具只返回本次报告已分配给该角色的证据快照；不支持任意股票、URL、文件、命令、持仓、交易或写操作。每个角色最多一次工具调用，工具调用与后续分析共用 15 秒角色预算；不支持 Function Calling 的渠道、非法工具名、多次调用或非空参数直接使该角色失败，不自动重试或降级到普通模式。最多 11 次模型请求（五个角色各两次及最终综合一次）。
+### P1：提高实用性和可信度
 
-报告保留模式、角色状态、只读工具名称/状态/返回字节数和综合模型方向到最终方向的决策审计，不保存工具参数、调用 ID、完整提示词或密钥。风险角色失败/高风险、方向分歧、证据不足或策略快照阻断时，五日方向强制为不确定。设置页普通渠道测试不验证 Function Calling 能力。
+6. **数据能力中心**：Provider 注册、市场/字段能力、优先级、熔断、数据新鲜度、缺失字段、来源与降级原因；将现有 source-health 计数升级为业务数据质量视图。
+7. **实时告警中心**：持久化规则、指标条件、持仓/自选范围、触发记录、通知结果、冷却和重复抑制。
+8. **组合风险与导入**：集中度、行业/市场/币种暴露、缺价/过期价、回撤与止损风险；Futu 账户同步作为可选 Provider，不应成为基础持仓功能的前置依赖。
+9. **ResearchArtifact**：将报告观点转成结构化 Thesis、Evidence、Invalidation Conditions、Next Actions 和 Data Quality。
+10. **市场情绪与跨资产**：先完成 A 股情绪快照历史化，再按需增加宏观/跨资产风险偏好。
+11. **多渠道通知**：在 Telegram 现有实现上抽象统一通知接口，再按实际需求增加飞书、企业微信、邮件等。
 
-边界：这不是上游完整 Agent 框架，不包含任意工具注册表、跨 Provider 路由、MCP、自定义 Skill 执行器、多轮辩论、独立可信共识或自动交易；仍需在实际兼容 AI 渠道上做真实 Function Calling 联调和质量评估。
- 
-## P1.6 第一阶段：策略撮合回测
+### P2：按用户需求扩展
 
-新增基于历史逐日重算的五策略组合回测：同源原始/前复权配对、收盘信号下一有效开盘执行、T+1、主板/创业板100股整数倍、科创板200股起且可1股递增的买入单位、仓位/资金约束、可配置综合佣金/最低佣金/卖出印花税/过户费/双边滑点、原始OHLC涨跌停锁板检查及主板/创业板/科创板单笔市价申报数量上限、挂起卖单、权益曲线、最大回撤、Sharpe、胜率、Profit Factor、所选自选股等权买入持有比较及交易明细。仅2026已核验交易日历、最多500根日线和10只股票。前复权资金基准不是历史券商对账值；公司行为、历史ST/IPO状态、流动性和盘口未完整建模，不能宣称实盘级或与上游回测结果完全一致。
+12. 图片/CSV/Excel/剪贴板智能导入。
+13. 多市场支持，优先评估港股和美股，再考虑日/韩/台/澳市场。
+14. 版本化 REST API、只读 MCP。
+15. 桌面客户端。若继续以服务器 Docker + Web 为主要交付方式，桌面端不是核心阻塞项。
 
-回测指标假设已明确：Sharpe 使用日收益率样本标准差、252交易日年化、无风险利率为0；等权比较基准是所选股票区间首日开盘买入并持有至末日收盘的等权平均，不是市场指数且不扣基准费用；期末未平仓头寸按最后有效收盘价盯市，不强制平仓，胜率与 Profit Factor 仅统计已平仓交易。Chandelier ATR 追踪防线破位作为日线策略信号在下一有效日线开盘执行；静态 ATR 止损/2R 止盈不是盘中成交委托。
+## 7. 无需直接移植的上游实现
 
-自动化验收新增固定技术指标黄金样本、双边滑点成交价、原始/前复权价格职责分离、期末持仓盯市测试；既有测试继续覆盖收盘信号下一开盘执行、T+1、涨跌停挂单、费用、逐日重算未来数据隔离。它们验证确定性计算与撮合约定，不代表券商逐笔成交复现或样本外收益验证。上游 BacktestEngine 的公开文档定义为历史 AI 分析记录的前向表现验证，不是相同的确定性策略组合撮合模型，因此两者收益、胜率和交易笔数不可直接对比。P1.7仍需独立不可变回测样本与策略参数/权重优化。
+以下内容不建议照搬其技术栈或项目形态：
+
+- FastAPI、SQLAlchemy、Pydantic、Python Worker 等上游实现细节：StockPilot 保持 Go；需要等价能力时用 Go 实现，不移植 Python 运行时。
+- 上游 Electron 桌面端：当前目标是轻量 Web 工作台，桌面端可留作 P2 可选项。
+- 上游 Astro 文档站、GitHub Actions 每日分析工作流、上游自己的 CI 和发布脚本：属于上游产品/维护体系，不是 StockPilot 投研核心。
+- 上游 Agent 开发用的 Claude/Codex/GitHub 协作 Skills：不属于终端用户的投研能力。
+- 上游特定 Provider 的全部实现：只接入有实际需求、权限可得、质量可验证的数据源；不要为了数量引入不稳定依赖。
+
+## 8. 验收原则
+
+- 不以同名文件、页面或指标数量判定功能一致。
+- 每个算法必须记录数据源、证券身份、交易日期、复权口径、字段、公式、初始化窗口和缺失数据行为。
+- 所有历史回测必须明确是否使用未来数据、是否含费用/滑点、执行时点、交易单位、涨跌停和未平仓估值规则。
+- 策略权重和参数必须在训练/验证样本确定，最终测试集只用于一次性样本外评估；避免反复调参造成过拟合。
+- 外部 Provider 必须在真实部署环境联调；单元测试通过不代表供应商接口生产可用。
+- 对缺失数据必须显示 unknown/unavailable，不得把缺失当成 0、通过或中性。
+- 对自动交易保持关闭；决策信号和回测结果不直接产生券商委托。
+
+## 9. 可复核来源
+
+### StockPilot
+
+- 仓库：https://github.com/hctty27/stockpilot
+- 当前 main：https://github.com/hctty27/stockpilot/commit/ca7219b4426cba9fceb9763be62e56f805727ec7
+- README：https://github.com/hctty27/stockpilot/blob/main/README.md
+- 当前审计文件：https://github.com/hctty27/stockpilot/blob/main/docs/UPSTREAM_PARITY.md
+
+### 上游
+
+- 仓库：https://github.com/ZhuLinsen/daily_stock_analysis
+- v3.35.0：https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.35.0
+- v3.35.0 到 main 的提交差异：https://github.com/ZhuLinsen/daily_stock_analysis/compare/v3.35.0...main
+- 当前 main：https://github.com/ZhuLinsen/daily_stock_analysis/commit/88b577ea1c8a94599ae5748b5b71c77ceb542bc0
+- 选股引擎：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/screening-engine.md
+- ETF 轮动：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/etf-rotation.md
+- 决策信号：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/decision-signals.md
+- 多策略契约：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/multi-strategy-contract.md
+- 因子契约：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/factor-contract.md
+- 市场支持边界：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/market-support.md
+- 组合风险看板：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/portfolio-risk-exposure-dashboard.md
+- 告警中心：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/alerts.md
+- 通知能力：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/notifications.md
+
