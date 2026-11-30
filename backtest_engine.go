@@ -183,14 +183,17 @@ func backtestSignal(in *BacktestStockInput,index int,key string)string{
  if in.StrategySignals!=nil{v:=in.StrategySignals[key];if index>=0&&index<len(v){return v[index]}}
  return ""
 }
-func maxAffordableLots(c BacktestConfig,cash,target,price float64,sell bool)int64{
+func maxAffordableShares(c BacktestConfig,stock Stock,cash,target,price float64)int64{
  if !positiveFinite(price)||cash<=0||target<=0{return 0}
- limit:=math.Min(cash,target);lots:=math.Floor(limit/(price*100));if lots>1e7{lots=1e7};maxLots:=int64(lots)
- lo,hi:=int64(0),maxLots
- for lo<hi{
-  mid:=lo+(hi-lo+1)/2;gross:=float64(mid*100)*price;fees:=backtestFees(c,gross,false).Total
-  if gross+fees<=cash+1e-8{lo=mid}else{hi=mid-1}
+ limit:=math.Min(cash,target)
+ if strings.HasPrefix(stock.Code,"688")||strings.HasPrefix(stock.Code,"689"){
+  shares:=math.Floor(limit/price);if shares>1e9{shares=1e9};lo,hi:=int64(0),int64(shares)
+  for lo<hi{mid:=lo+(hi-lo+1)/2;gross:=float64(mid)*price;if gross+backtestFees(c,gross,false).Total<=cash+1e-8{lo=mid}else{hi=mid-1}}
+  if lo<200{return 0};return lo
  }
+ lots:=math.Floor(limit/(price*100));if lots>1e7{lots=1e7};maxLots:=int64(lots)
+ lo,hi:=int64(0),maxLots
+ for lo<hi{mid:=lo+(hi-lo+1)/2;gross:=float64(mid*100)*price;if gross+backtestFees(c,gross,false).Total<=cash+1e-8{lo=mid}else{hi=mid-1}}
  return lo*100
 }
 func markEquity(cash float64,positions map[string]*backtestPosition,prices map[string]float64)float64{
@@ -255,7 +258,7 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
    if len(positions)>=c.MaxPositions{continue}
    reference:=bar.Open;fill:=math.Min(bar.High,reference*(1+c.SlippageRate));if fill>bar.High{fill=bar.High}
    equityOpen:=markEquity(cash,positions,lastPrices);target:=equityOpen*c.PositionPct/100
-   shares:=maxAffordableLots(c,cash,target,fill,false);if shares<100{continue}
+   shares:=maxAffordableShares(c,in.Stock,cash,target,fill);if shares<100{continue}
    gross:=money2(float64(shares)*fill);fee:=backtestFees(c,gross,false);slip:=money2(float64(shares)*math.Abs(fill-reference))
    if gross+fee.Total>cash+1e-8{continue}
    cash=money2(cash-gross-fee.Total);totalFees=money2(totalFees+fee.Total)
