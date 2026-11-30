@@ -129,9 +129,9 @@ func TestBuildScreeningCandidateExplainsFactorsAndRisks(t *testing.T) {
 	roc20, roc60, dd := 12.0, 22.0, -25.0
 	item := screeningTestCandidate("600000", 300000000)
 	item.LiquidityScore = screeningFloatPtr(90)
-	item.ValueScore = floatPtr(75)
-	item.ActivityScore = floatPtr(80)
-	item.TurnoverPct = floatPtr(16)
+	item.ValueScore = screeningTestFloatPtr(75)
+	item.ActivityScore = screeningTestFloatPtr(80)
+	item.TurnoverPct = screeningTestFloatPtr(16)
 	q := &QuantFactorResult{
 		QuantCompositeScore: 82, QuantRegime: "trending_bearish",
 		ROC20Pct: &roc20, ROC60Pct: &roc60, MaxDrawdown60Pct: &dd,
@@ -179,4 +179,4 @@ func TestScreeningRunPersistence(t *testing.T) {
 	}
 }
 
-func floatPtr(v float64) *float64 { return &v }
+func screeningTestFloatPtr(v float64) *float64 { return &v }
