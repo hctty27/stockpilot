@@ -129,6 +129,12 @@ func TestQuantFactorsFullUpstreamGoldenSample(t *testing.T) {
 		volumes[i] = 1_000_000 + float64(i%7)*120_000
 	}
 	q := buildQuantFactors(quantFixture(closes, volumes, 0.012), "600519", "golden")
+	if q.ATRTrailingStopLong == nil || q.HV20AnnualizedPct == nil || q.VCPContractionRatio == nil ||
+		q.ADX14 == nil || q.PlusDI14 == nil || q.MinusDI14 == nil || q.VWAP20 == nil ||
+		q.VWAPBiasPct == nil || q.MFI14 == nil || q.ROC5Pct == nil || q.ROC20Pct == nil ||
+		q.ROC60Pct == nil || q.MaxDrawdown60Pct == nil || q.DistFromHigh60Pct == nil || q.Sharpe60 == nil {
+		t.Fatalf("golden sample unexpectedly lacks a full-window factor: %+v", q)
+	}
 
 	checks := []struct {
 		name string
