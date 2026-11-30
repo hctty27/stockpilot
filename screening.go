@@ -923,7 +923,7 @@ func (a *App) runScreening(run ScreeningRun) {
 	if len(run.Candidates) == 0 {
 		appendScreeningUnique(&run.Warnings, "没有候选取得足够的有效日线，未生成排名")
 	}
-	now := shanghaiNow()
+	now = shanghaiNow()
 	run.Status, run.Stage = "completed", "completed"
 	run.CompletedAt = &now
 	persist()
