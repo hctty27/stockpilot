@@ -64,7 +64,7 @@ type StockSectorLinkage struct {
 }
 type aSharePage struct {rows []map[string]json.RawMessage;total int;err error}
 func fetchASharePage(ctx context.Context,page int)([]map[string]json.RawMessage,int,error){
- q:=url.Values{"pn":{strconv.Itoa(page)},"pz":{strconv.Itoa(allASharePageSize)},"po":{"1"},"fid":{"f3"},"fs":{allAShareFilter},"fltt":{"2"},"np":{"1"},"fields":{"f2,f3,f6,f12,f13,f14,f18,f124"}}
+ q:=url.Values{"pn":{strconv.Itoa(page)},"pz":{strconv.Itoa(allASharePageSize)},"po":{"0"},"fid":{"f12"},"fs":{allAShareFilter},"fltt":{"2"},"np":{"1"},"fields":{"f2,f3,f6,f12,f13,f14,f18,f124"}}
  var response struct{Data *struct{Total int `json:"total"`;Diff json.RawMessage `json:"diff"`} `json:"data"`}
  endpoint:="https://push2.eastmoney.com/api/qt/clist/get?"+q.Encode()
  if e:=readJSONWithClient(ctx,client,"GET",endpoint,"",nil,&response);e!=nil{return nil,0,e}
