@@ -214,7 +214,7 @@ func TestCallSkillAgentUsesScopedEvidenceAndStrictOutput(t *testing.T) {
 		}
 		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\\"skill_id\\":\\"bull_trend\\",\\"signal\\":\\"buy\\",\\"confidence\\":0.75,\\"summary\\":\\"趋势条件支持观察。\\",\\"evidence\\":[\\"均线结构有效\\"],\\"risks\\":[\\"注意波动\\"]}"}}]}`))
+		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"skill_id\":\"bull_trend\",\"signal\":\"buy\",\"confidence\":0.75,\"summary\":\"趋势条件支持观察。\",\"evidence\":[\"均线结构有效\"],\"risks\":[\"注意波动\"]}"}}]}`))
 	}))
 	defer server.Close()
 
