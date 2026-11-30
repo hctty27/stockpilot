@@ -29,9 +29,11 @@ func TestBacktestFeesAndLotSizing(t *testing.T){
  if buy.Commission!=5||buy.Stamp!=0||buy.Transfer!=.1||buy.Total!=5.1{t.Fatalf("buy fees: %+v",buy)}
  sell:=backtestFees(c,10000,true)
  if sell.Commission!=5||sell.Stamp!=5||sell.Transfer!=.1||sell.Total!=10.1{t.Fatalf("sell fees: %+v",sell)}
- if got:=maxAffordableLots(c,10000,10000,10,false);got!=900{t.Fatalf("expected 900 shares after minimum commission, got %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"600000"},10000,10000,10);got!=900{t.Fatalf("expected 900 shares after minimum commission, got %d",got)}
  c.MinCommission=0;c.CommissionRate=0;c.TransferFeeRate=0
- if got:=maxAffordableLots(c,10000,10000,10,false);got!=1000{t.Fatalf("expected 1000 shares, got %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"600000"},10000,10000,10);got!=1000{t.Fatalf("expected 1000 shares, got %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"688001"},1500,1500,10);got!=0{t.Fatalf("STAR minimum 200 shares must reject 150 shares, got %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"688001"},2500,2500,10);got!=250{t.Fatalf("STAR market should allow 200-share minimum and 1-share increments, got %d",got)}
 }
 func TestBacktestLimitLocksAndBoardRules(t *testing.T){
  raw:=make([]Bar,7);for i:=range raw{raw[i]=Bar{Date:time.Date(2026,1,5+i,0,0,0,0,time.UTC).Format("2006-01-02"),Open:10,High:10.5,Low:9.5,Close:10,Volume:100}}
