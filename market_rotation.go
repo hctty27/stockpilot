@@ -178,7 +178,7 @@ func fetchBoardDaily(ctx context.Context,code,day string)([]BoardDailyBar,error)
  if e:=readJSONWithClient(ctx,client,"GET",endpoint,"",nil,&response);e!=nil{return nil,e}
  if response.Data==nil||(response.Data.Code!=""&&response.Data.Code!=code&&response.Data.Code!="90."+code){return nil,errors.New("行业板块日K代码不匹配")}
  bars,e:=parseBoardDaily(response.Data.Klines,day);if e!=nil{return nil,e}
- boardHistoryCache.Lock();boardHistoryCache.values[key]=struct{at time.Time;bars []BoardDailyBar}{time.Now(),append([]BoardDailyBar(nil),bars...)};boardHistoryCache.Unlock()
+ boardHistoryCache.Lock();if len(boardHistoryCache.values)>500{boardHistoryCache.values=map[string]struct{at time.Time;bars []BoardDailyBar}{}};boardHistoryCache.values[key]=struct{at time.Time;bars []BoardDailyBar}{time.Now(),append([]BoardDailyBar(nil),bars...)};boardHistoryCache.Unlock()
  return bars,nil
 }
 func buildIndustryRotation(catalog []BoardPulse,histories map[string][]BoardDailyBar,day string)*IndustryRotation{
