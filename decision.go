@@ -18,6 +18,7 @@ type DecisionDashboard struct {
  Chips *ChipDistribution `json:"chip_distribution,omitempty"`
  Levels *ActionLevels `json:"action_levels,omitempty"`
  Checklist *TradingChecklist `json:"trading_checklist,omitempty"`
+ Fundamental *FundamentalReview `json:"fundamental_review,omitempty"`
  Date string `json:"date"`
  Dimensions []SignalDimension `json:"dimensions"`
  Score *int `json:"score,omitempty"`
@@ -95,6 +96,7 @@ func buildDecision(r Report)*DecisionDashboard{
  if len(d.Missing)>0||d.Coverage<100{d.Risks=append(d.Risks,"部分量化规则数据缺失，结论受限")}
  if len(r.News)==0{d.Risks=append(d.Risks,"未取得新闻检索结果")}
  if r.Company==nil||len(r.Company.Announcements)==0{d.Risks=append(d.Risks,"未取得公司公告索引")}
+ d.Fundamental=buildFundamentalReview(r)
  d.Checklist=buildTradingChecklist(r,d)
  return d
 }
