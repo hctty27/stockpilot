@@ -430,8 +430,14 @@ func screeningActivityScore(turnover *float64) *float64 {
 }
 
 func screeningWeightedScore(scores, weights map[string]float64) float64 {
+	keys := make([]string, 0, len(scores))
+	for key := range scores {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
 	total, weightTotal := 0.0, 0.0
-	for key, score := range scores {
+	for _, key := range keys {
+		score := scores[key]
 		weight, ok := weights[key]
 		if !ok || weight <= 0 || !quantFinite(score) {
 			continue
