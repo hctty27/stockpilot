@@ -56,4 +56,5 @@ StockPilot **不是上游的等价 Go 移植版**。它是以 A 股、单进程�
 - 上游 v3.34.0 发布记录：https://github.com/ZhuLinsen/daily_stock_analysis/releases/tag/v3.34.0
 - 上游妙想筹码 Provider：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/miaoxiang_fetcher.py
 - 上游 Tushare CYQ 算法：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/tushare_fetcher.py
-- Tushare 每日筹码分布接口说明：https://tushare.pro/document/2?doc_id=TODO
+- Tushare 每日筹码分布功能说明：https://tushare.pro/document/1?doc_id=291
+- Tushare 特色数据权限与积分说明：https://tushare.pro/document/1?doc_id=290（筹码分布属于特色数据，需核对账户实际权限）
