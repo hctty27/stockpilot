@@ -98,6 +98,25 @@ func TestScreeningWeightedScoreRenormalizesMissingFactors(t *testing.T) {
 	}
 }
 
+func TestValidateScreeningRowsIdentity(t *testing.T) {
+	rows := []map[string]json.RawMessage{
+		screeningTestRow(map[string]any{"f12": "600000", "f14": "浦发银行"}),
+		screeningTestRow(map[string]any{"f12": "000001", "f14": "平安银行"}),
+		screeningTestRow(map[string]any{"f12": "830001", "f14": "北交所样本"}),
+	}
+	if err := validateScreeningRowsIdentity(rows); err != nil {
+		t.Fatalf("valid universe rejected: %v", err)
+	}
+	rows[2] = screeningTestRow(map[string]any{"f12": "000001", "f14": "重复代码"})
+	if err := validateScreeningRowsIdentity(rows); err == nil {
+		t.Fatal("duplicate code accepted")
+	}
+	rows[2] = screeningTestRow(map[string]any{"f12": "ABC001", "f14": "非数字代码"})
+	if err := validateScreeningRowsIdentity(rows); err == nil {
+		t.Fatal("non-numeric code accepted")
+	}
+}
+
 func TestValidateScreeningSnapshotTime(t *testing.T) {
 	loc := shanghaiNow().Location()
 	now := time.Date(2026, 11, 30, 16, 0, 0, 0, loc)
