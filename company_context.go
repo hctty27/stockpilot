@@ -24,6 +24,7 @@ type FinancialPeriod struct {
 	GrossMargin *float64 `json:"gross_margin_pct,omitempty"`
 	CashFlowPerShare *float64 `json:"operating_cash_flow_per_share_cny,omitempty"`
 	BookValuePerShare *float64 `json:"book_value_per_share_cny,omitempty"`
+	Supplement *FinancialSupplement `json:"supplement,omitempty"`
 }
 
 type Announcement struct {
@@ -130,11 +131,17 @@ func collectCompanyContext(ctx context.Context,code string)*CompanyContext{
 	defer cancel()
 	c:=&CompanyContext{Source:"东方财富财务数据中心及公告索引（第三方汇总）"}
 	var wg sync.WaitGroup
-	var financeErr,noticeErr error
-	wg.Add(2)
+	var financeErr,noticeErr,supplementErr error
+	var supplements map[string]FinancialSupplement
+	wg.Add(3)
+	go func(){defer wg.Done();supplements,supplementErr=fetchFinancialSupplement(ctx,code)}()
 	go func(){defer wg.Done();c.Financials,financeErr=fetchFinancials(ctx,code)}()
 	go func(){defer wg.Done();c.Announcements,noticeErr=fetchAnnouncements(ctx,code)}()
 	wg.Wait()
+	if supplementErr!=nil{c.Warnings=append(c.Warnings,"补充财务指标不可用："+supplementErr.Error())}else if len(c.Financials)>0 {
+		for i:=range c.Financials{if s,ok:=supplements[c.Financials[i].Period];ok&&(s.DisclosureDate==""||s.DisclosureDate==c.Financials[i].DisclosureDate){s:=s;c.Financials[i].Supplement=&s}}
+		if c.Financials[0].Supplement==nil{c.Warnings=append(c.Warnings,"最新报告期补充财务指标未匹配")}
+	}
 		if financeErr!=nil{c.Warnings=append(c.Warnings,"财务指标不可用："+financeErr.Error())}
 	if noticeErr!=nil{c.Warnings=append(c.Warnings,"公司公告不可用："+noticeErr.Error())}
 	if len(c.Announcements)>0{if n:=enrichNoticeDetails(ctxParent,c.Announcements);n>0{c.Warnings=append(c.Warnings,"部分公告正文首段不可用，保留标题及原文链接")}}
