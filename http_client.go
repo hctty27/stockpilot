@@ -41,6 +41,11 @@ func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, 
 		return e
 	}
 	req.Header.Set("User-Agent", "StockPilot/0.1")
+	req.Header.Set("Accept","application/json")
+	if strings.HasSuffix(strings.ToLower(req.URL.Hostname()),"eastmoney.com"){
+		req.Header.Set("Referer","https://quote.eastmoney.com/")
+		if e:=waitEastmoneySlot(ctx,req.URL.Hostname());e!=nil{return e}
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
