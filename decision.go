@@ -15,6 +15,7 @@ type SignalDimension struct {
 type DecisionDashboard struct {
  Version string `json:"version"`
  QuantFactors *QuantFactorResult `json:"quant_factors,omitempty"`
+ Strategies *StrategySnapshot `json:"strategy_snapshot,omitempty"`
  Technical *TechnicalContext `json:"technical_context,omitempty"`
  Chips *ChipDistribution `json:"chip_distribution,omitempty"`
  Levels *ActionLevels `json:"action_levels,omitempty"`
