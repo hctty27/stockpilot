@@ -14,6 +14,12 @@ type SignalDimension struct {
 }
 type DecisionDashboard struct {
  Version string `json:"version"`
+ Technical *TechnicalContext `json:"technical_context,omitempty"`
+ Chips *ChipDistribution `json:"chip_distribution,omitempty"`
+ Levels *ActionLevels `json:"action_levels,omitempty"`
+ Checklist *TradingChecklist `json:"trading_checklist,omitempty"`
+ Fundamental *FundamentalReview `json:"fundamental_review,omitempty"`
+ Notices *NoticeReview `json:"notice_review,omitempty"`
  Date string `json:"date"`
  Dimensions []SignalDimension `json:"dimensions"`
  Score *int `json:"score,omitempty"`
@@ -57,6 +63,9 @@ func buildDecision(r Report)*DecisionDashboard{
  for _,b:=range r.Bars[n-20:]{d.RangeLow=math.Min(d.RangeLow,b.Low);d.RangeHigh=math.Max(d.RangeHigh,b.High)}
  for k:=n-14;k<n;k++{b:=r.Bars[k];prev:=r.Bars[k-1].Close;d.ATR14+=math.Max(b.High-b.Low,math.Max(math.Abs(b.High-prev),math.Abs(b.Low-prev)))}
  d.ATR14/=14;d.ATRPercent=100*d.ATR14/last.Close
+ d.Technical=buildTechnicalContext(r.Bars,i)
+ d.Levels=buildActionLevels(r,d)
+ if d.Technical!=nil&&d.Technical.ChaseRisk!=nil&&*d.Technical.ChaseRisk{d.Risks=append(d.Risks,"收盘价高于MA5超过5%（固定规则阈值），关注追高风险")}
  tech:=evaluateDimension("technical",[]signalRule{{"收盘价相对MA20",numptr(last.Close-i.MA20),0},{"MA5相对MA10",numptr(i.MA5-i.MA10),0},{"MA10相对MA20",numptr(i.MA10-i.MA20),0},{"MACD柱",numptr(i.MACD),0}},4)
  var f FinancialPeriod
  if r.Company!=nil&&len(r.Company.Financials)>0{f=r.Company.Financials[0]}
@@ -88,6 +97,9 @@ func buildDecision(r Report)*DecisionDashboard{
  if len(d.Missing)>0||d.Coverage<100{d.Risks=append(d.Risks,"部分量化规则数据缺失，结论受限")}
  if len(r.News)==0{d.Risks=append(d.Risks,"未取得新闻检索结果")}
  if r.Company==nil||len(r.Company.Announcements)==0{d.Risks=append(d.Risks,"未取得公司公告索引")}
+ d.Fundamental=buildFundamentalReview(r)
+ d.Notices=buildNoticeReview(r.Company)
+ d.Checklist=buildTradingChecklist(r,d)
  return d
 }
 func(d *DecisionDashboard)notification()string{
