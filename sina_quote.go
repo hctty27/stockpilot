@@ -5,7 +5,6 @@ import(
  "errors"
  "io"
  "net/http"
- "os"
  "strings"
  "time"
 )
@@ -53,40 +52,23 @@ func newerCompleteQuote(old,next *MarketQuote)bool{
 }
 func positiveFiniteValue(v *float64)bool{return validSignal(v)&&*v>0}
 func quoteFallbackWithSina(ctx context.Context,code string,primary,backup quoteFetcher)(*MarketQuote,[]MarketQuote,error){
- return freshQuoteFallback(ctx,code,shanghaiNow(),[]quoteFetcher{primary,backup,fetchSinaQuotes})
-}
-func freshQuoteFallback(ctx context.Context,code string,now time.Time,providers []quoteFetcher)(*MarketQuote,[]MarketQuote,error){
- var stock *MarketQuote
- indices:=map[string]MarketQuote{}
- names:=[]string{"000001","399001","399006"}
- local:=now.In(shanghaiNow().Location())
- cal,_:=newMarketCalendar(os.Getenv("MARKET_CLOSED_DATES"))
- session:=cal.isTradingDay(local)&&tradingSession(local)
- closeDay:=expectedCompletedDay(local,cal)
- usable:=func(q *MarketQuote)bool{
-  if q==nil||!positiveFiniteValue(q.Price)||!validSignal(q.Change){return false}
-  if session{return quoteFresh(q,local)}
-  if closeDay==""{return false}
-  t,e:=time.Parse(time.RFC3339,q.AsOf);if e!=nil||t.After(now.Add(time.Minute)){return false}
-  return closeQuote(*q,closeDay,local.Location())||t.In(local.Location()).Format("2006-01-02")==local.Format("2006-01-02")
- }
- merge:=func(old,next *MarketQuote)*MarketQuote{
-  if next==nil||!positiveFiniteValue(next.Price)||!validSignal(next.Change){return old}
-  if old==nil||!positiveFiniteValue(old.Price)||!validSignal(old.Change)||(!usable(old)&&usable(next))||newerCompleteQuote(old,next){return next}
-  return old
- }
- ordered:=func()[]MarketQuote{out:=[]MarketQuote{};for _,code:=range names{if q,ok:=indices[code];ok{out=append(out,q)}};return out}
- complete:=func()bool{if !usable(stock){return false};for _,code:=range names{q,ok:=indices[code];if !ok||!usable(&q){return false}};return true}
- for _,fetch:=range providers{
-  if ctx.Err()!=nil{break}
-  attempt,cancel:=context.WithTimeout(ctx,3500*time.Millisecond)
-  q,other,_:=fetch(attempt,code);cancel()
-  if q!=nil&&q.Code==code{stock=merge(stock,q)}
+ stock,indices,e:=quoteFallback(ctx,code,primary,backup)
+ now:=shanghaiNow()
+ stale:=tradingSession(now)&&!quoteFresh(stock,now)
+ if !stale&&tradingSession(now){for _,q:=range indices{if !quoteFresh(&q,now){stale=true;break}}}
+ if e==nil&&!stale{return stock,indices,nil}
+ if ctx.Err()==nil{
+  attempt,cancel:=context.WithTimeout(ctx,4*time.Second)
+  q,other,_:=fetchSinaQuotes(attempt,code);cancel()
+  if newerCompleteQuote(stock,q){stock=q}
   for _,v:=range other{
-   if v.Code!="000001"&&v.Code!="399001"&&v.Code!="399006"{continue}
-   old:=indices[v.Code];if merged:=merge(&old,&v);merged!=nil{indices[v.Code]=*merged}
+   found:=false
+   for j:=range indices{if indices[j].Code==v.Code{found=true;if newerCompleteQuote(&indices[j],&v){indices[j]=v};break}}
+   if !found{indices=append(indices,v)}
   }
-  if complete(){return stock,ordered(),nil}
  }
- return stock,ordered(),errors.New("行情快照缺失或时效未核实，保留已取得数据")
+ if stock==nil||!positiveFiniteValue(stock.Price)||!validSignal(stock.Change)||len(indices)!=3{return stock,indices,errors.New("三个快照源仍有行情缺失")}
+ for _,q:=range indices{if !positiveFiniteValue(q.Price)||!validSignal(q.Change){return stock,indices,errors.New("三个快照源仍有指数缺失")}}
+ if tradingSession(now){if !quoteFresh(stock,now){return stock,indices,errors.New("盘中个股快照已过期")};for _,q:=range indices{if !quoteFresh(&q,now){return stock,indices,errors.New("盘中部分指数快照已过期")}}}
+ return stock,indices,nil
 }

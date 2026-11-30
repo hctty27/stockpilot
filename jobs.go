@@ -59,7 +59,7 @@ func (a *App) run(jobs []Report) {
 			if dailyWarning!=""{r.Warning=appendWarning(r.Warning,dailyWarning)}
 			var market *MarketContext;var company *CompanyContext;var news []News;var newsErr,chipErr error;var chips *ChipDistribution
 			var wg sync.WaitGroup;wg.Add(4)
-			go func(){defer wg.Done();market=collectMarketContext(ctx,r.Stock.Code)}()
+			go func(){defer wg.Done();market=collectMarketContext(ctx,r.Stock.Code,r.Bars[len(r.Bars)-1].Date)}()
 			go func(){defer wg.Done();company=collectCompanyContext(ctx,r.Stock.Code)}()
 			go func(){defer wg.Done();news,_,newsErr=searchNews(ctx,r.Stock,runtime)}()
 			go func(){defer wg.Done();chipCtx,stop:=context.WithTimeout(ctx,8*time.Second);defer stop();chips,chipErr=fetchChipDistribution(chipCtx,r.Stock.Code,r.Bars[len(r.Bars)-1])}()

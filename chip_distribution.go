@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const chipMethod = "uniform-range-turnover-v2"
+const chipMethod = "uniform-range-turnover-v1"
 const chipBinCount = 40
 
 type ChipBin struct {
@@ -74,15 +74,9 @@ func estimateChips(days []chipDay) (*ChipDistribution,error) {
 	}
 	var weights [chipBinCount]float64
 	residual:=1.0
-	mean,profit:=0.0,0.0
 	for j,d:=range days{
 		rate:=d.turnover/100
 		if j==0{rate=1}else{residual*=1-rate}
-		// Exact mixture moments under the uniform daily range assumption; bins are only for histogram/quantiles.
-		share:=0.0
-		if d.high==d.low{if d.low<last.close{share=1}}else{share=math.Max(0,math.Min(1,(last.close-d.low)/(d.high-d.low)))}
-		mean=mean*(1-rate)+(d.low+(d.high-d.low)/2)*rate
-		profit=profit*(1-rate)+share*rate
 		for i:=range weights{weights[i]*=1-rate}
 		if d.high==d.low{
 			index:=int((d.low-lo)/width)
@@ -102,6 +96,8 @@ func estimateChips(days []chipDay) (*ChipDistribution,error) {
 	for i,w:=range weights{
 		weight:=w/total
 		price:=lo+(float64(i)+0.5)*width
+		out.AverageCost+=price*weight
+		if price<last.close{out.ProfitPct+=100*weight}
 		if weight>0{out.Bins=append(out.Bins,ChipBin{price,100*weight})}
 	}
 	quantile:=func(target float64)float64{
@@ -113,8 +109,7 @@ func estimateChips(days []chipDay) (*ChipDistribution,error) {
 	out.Low90,out.High90=quantile(.05),quantile(.95)
 	out.Concentration70Pct=100*(out.High70-out.Low70)/(out.High70+out.Low70)
 	out.Concentration90Pct=100*(out.High90-out.Low90)/(out.High90+out.Low90)
-	out.AverageCost=mean
-	out.ProfitPct=math.Max(0,math.Min(100,100*profit))
+	out.ProfitPct=math.Min(100,out.ProfitPct)
 	return out,nil
 }
 

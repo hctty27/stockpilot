@@ -39,6 +39,8 @@ type MarketPulse struct {
 	LimitDown *int `json:"limit_down,omitempty"`
 	Rankings []BoardRanking `json:"rankings,omitempty"`
 	Sentiment []IndexSentiment `json:"sentiment,omitempty"`
+	MarketStats *AllMarketStats `json:"market_stats,omitempty"`
+	IndustryRotation *IndustryRotation `json:"industry_rotation,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -128,16 +130,18 @@ func deriveIndexSentiment(indices []MarketQuote,breadth []IndexBreadth)[]IndexSe
 	return out
 }
 func collectMarketPulse(ctx context.Context,day string,loc *time.Location)*MarketPulse{
-	ctx,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
-	p:=&MarketPulse{Source:"东方财富板块及涨跌停池（第三方公开接口）",Day:day}
+	ctx,cancel:=context.WithTimeout(ctx,65*time.Second);defer cancel()
+	p:=&MarketPulse{Source:"东方财富沪深京A股全市场快照、行业/概念板块及涨跌停池（第三方公开接口）",Day:day}
 	tasks:=[]struct{kind,label string;desc bool}{{"industry","行业涨幅前列",true},{"industry","行业跌幅前列",false},{"concept","概念涨幅前列",true},{"concept","概念跌幅前列",false}}
 	type result struct{rows []BoardPulse;err error}
-	r:=make([]result,len(tasks));var poolErr [2]error
+	r:=make([]result,len(tasks));var poolErr [2]error;var marketErr,rotationErr error
 	var wg sync.WaitGroup
 	for i,t:=range tasks{wg.Add(1);go func(i int,kind string,desc bool){defer wg.Done();r[i].rows,r[i].err=fetchBoardPulse(ctx,kind,desc,day,loc)}(i,t.kind,t.desc)}
-	wg.Add(2)
+	wg.Add(4)
 	go func(){defer wg.Done();p.LimitUp,poolErr[0]=fetchPoolCount(ctx,true,day)}()
 	go func(){defer wg.Done();p.LimitDown,poolErr[1]=fetchPoolCount(ctx,false,day)}()
+	go func(){defer wg.Done();p.MarketStats,marketErr=fetchAllMarketStats(ctx,day,time.Now())}()
+	go func(){defer wg.Done();p.IndustryRotation,rotationErr=fetchIndustryRotation(ctx,day)}()
 	wg.Wait();p.FetchedAt=time.Now()
 	for i,t:=range tasks{
 		if r[i].err!=nil{p.Warnings=append(p.Warnings,t.label+"不可用");continue}
@@ -145,7 +149,9 @@ func collectMarketPulse(ctx context.Context,day string,loc *time.Location)*Marke
 		for _,b:=range r[i].rows{if b.AsOf==""{p.Warnings=append(p.Warnings,t.label+"含未核实行情时间的快照");break}}
 	}
 	for i,e:=range poolErr{if e!=nil{label:="涨停池";if i==1{label="跌停池"};p.Warnings=append(p.Warnings,label+"统计不可用")}}
-	p.Warnings=append(p.Warnings,"指数成分不可相加为全市场；板块存在重叠，不汇总成交额及资金流；股池按请求日期，非官方全市场统计")
+	if marketErr!=nil{p.Warnings=append(p.Warnings,"全市场涨跌家数/成交额不可用："+marketErr.Error())}else if p.MarketStats!=nil&&!p.MarketStats.TimestampVerified{p.Warnings=append(p.Warnings,"全市场快照未取得完整交易所时间戳，数值可供观察但时效未完全核实")}
+	if rotationErr!=nil{p.Warnings=append(p.Warnings,"5/10日行业轮动覆盖不完整："+rotationErr.Error())}
+	p.Warnings=append(p.Warnings,"指数成分统计仅作分组观察，不可相加为全市场；全市场统计按沪深京A股快照计算，无成交股票不计入涨跌家数；板块之间存在重叠，不汇总板块成交额或资金流；涨跌停池仍为供应商口径")
 	return p
 }
 func(p *MarketPulse)notification()string{
@@ -153,6 +159,8 @@ func(p *MarketPulse)notification()string{
 	var b strings.Builder
 	if p.LimitUp!=nil{fmt.Fprintf(&b,"涨停池 %d 家（供应商口径）\n",*p.LimitUp)}
 	if p.LimitDown!=nil{fmt.Fprintf(&b,"跌停池 %d 家（供应商口径）\n",*p.LimitDown)}
+	if s:=p.MarketStats;s!=nil{fmt.Fprintf(&b,"沪深京A股：上涨%d / 下跌%d / 平盘%d，成交额 %.0f 亿元\n",s.Up,s.Down,s.Flat,s.TotalAmountCNY/1e8)}
+	if s:=p.IndustryRotation;s!=nil&&len(s.Top5D)>0{fmt.Fprintf(&b,"行业近5日领涨：%s %.2f%%\n",s.Top5D[0].Name,s.Top5D[0].Return5D)}
 	for _,s:=range p.Sentiment{if !math.IsNaN(s.UpPct){fmt.Fprintf(&b,"%s 成分上涨 %.1f%% · %s\n",s.Name,s.UpPct,s.Label)}}
 	return b.String()
 }

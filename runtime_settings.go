@@ -66,7 +66,7 @@ func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
    TelegramToken *string `json:"telegram_token"`
    TelegramChat string `json:"telegram_chat"`
   }
-  if e:=json.NewDecoder(http.MaxBytesReader(w,r.Body,32768)).Decode(&input);e!=nil{fail(w,400,"配置格式错误");return}
+  if e:=json.NewDecoder(http.MaxBytesReader(w,r.Body,16384)).Decode(&input);e!=nil{fail(w,400,"配置格式错误");return}
   a.mu.Lock();defer a.mu.Unlock()
   if a.busy{fail(w,409,"分析执行期间不能修改设置");return}
   c:=a.runtimeLocked();c.ScheduleEnabled=input.ScheduleEnabled;c.ScheduleTime=strings.TrimSpace(input.ScheduleTime);c.TelegramChat=strings.TrimSpace(input.TelegramChat)
@@ -84,7 +84,7 @@ func(a *App) runtimeSettings(w http.ResponseWriter,r *http.Request){
  case r.Method=="POST"&&(r.URL.Path=="/api/settings/runtime/test-news"||r.URL.Path=="/api/settings/runtime/test-telegram"):
   a.mu.Lock();c:=a.runtimeLocked();busy:=a.busy;a.mu.Unlock()
   if busy{fail(w,409,"分析执行期间请勿测试");return}
-  ctx,cancel:=context.WithTimeout(r.Context(),35*time.Second);defer cancel()
+  ctx,cancel:=context.WithTimeout(r.Context(),20*time.Second);defer cancel()
   var e error
   if strings.HasSuffix(r.URL.Path,"test-news"){
    if !newsConfigured(c){fail(w,400,"请先配置新闻源");return}
