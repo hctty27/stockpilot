@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -337,8 +339,8 @@ func boundedSkillEnv(name string, fallback, minValue, maxValue int) int {
 	if raw == "" {
 		return fallback
 	}
-	value := 0
-	if _, err := fmt.Sscanf(raw, "%d", &value); err != nil {
+	value, err := strconv.Atoi(raw)
+	if err != nil {
 		return fallback
 	}
 	if value < minValue {
@@ -410,8 +412,8 @@ func parseSkillAgentOpinion(raw string, skill SkillDefinition) (SkillOpinion, er
 		return SkillOpinion{}, errors.New("Skill 响应 JSON 无效")
 	}
 	var trailing any
-	if err := decoder.Decode(&trailing); err != nil && !errors.Is(err, errors.New("EOF")) {
-		// The strict JSON decoder below performs the definitive trailing-data check.
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return SkillOpinion{}, errors.New("Skill 响应包含多余 JSON 内容")
 	}
 	if response.SkillID != "" && response.SkillID != skill.Name {
 		return SkillOpinion{}, errors.New("Skill 响应标识与任务不一致")
