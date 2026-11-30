@@ -149,7 +149,7 @@ func collectMarketPulse(ctx context.Context,day string,loc *time.Location)*Marke
 		for _,b:=range r[i].rows{if b.AsOf==""{p.Warnings=append(p.Warnings,t.label+"含未核实行情时间的快照");break}}
 	}
 	for i,e:=range poolErr{if e!=nil{label:="涨停池";if i==1{label="跌停池"};p.Warnings=append(p.Warnings,label+"统计不可用")}}
-	if marketErr!=nil{p.Warnings=append(p.Warnings,"全市场涨跌家数/成交额不可用："+marketErr.Error())}else if p.MarketStats!=nil&&!p.MarketStats.TimestampVerified{p.Warnings=append(p.Warnings,"全市场快照未取得完整交易所时间戳，数值可供观察但时效未完全核实")}
+	if marketErr!=nil{p.Warnings=append(p.Warnings,"全市场涨跌家数/成交额不可用："+marketErr.Error())}else if p.MarketStats!=nil&&strings.HasPrefix(p.MarketStats.Source,"Tushare"){p.Source+="；全市场备用数据源：Tushare daily";p.Warnings=append(p.Warnings,"全市场已降级为 Tushare 收盘日线统计；交易日期已核验，但不含逐股票盘中时间戳，不能当作实时行情；无成交数按上市基础列表减去有成交日线推算，并非交易所停复牌名单")}else if p.MarketStats!=nil&&!p.MarketStats.TimestampVerified{p.Warnings=append(p.Warnings,"全市场快照未取得完整交易所时间戳，数值可供观察但时效未完全核实")}
 	if rotationErr!=nil{p.Warnings=append(p.Warnings,"5/10日行业轮动覆盖不完整："+rotationErr.Error())}else if p.IndustryRotation!=nil&&p.IndustryRotation.CoveredCount<p.IndustryRotation.UniverseCount{p.Warnings=append(p.Warnings,fmt.Sprintf("行业轮动覆盖 %d/%d 个行业板块（%.1f%%），排名仅代表有效样本",p.IndustryRotation.CoveredCount,p.IndustryRotation.UniverseCount,p.IndustryRotation.CoveragePct))}
 	p.Warnings=append(p.Warnings,"指数成分统计仅作分组观察，不可相加为全市场；全市场统计按沪深京A股快照计算，无成交股票不计入涨跌家数；板块之间存在重叠，不汇总板块成交额或资金流；涨跌停池仍为供应商口径")
 	return p
