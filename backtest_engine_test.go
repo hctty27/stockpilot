@@ -90,3 +90,16 @@ func TestIndependentStrategySimulationUsesSeparateSignalStream(t *testing.T){
  if len(result.Trades)!=1||result.Metrics.ClosedTrades!=1||result.Metrics.Signals!=2{t.Fatalf("individual strategy stream ignored: %+v",result.Metrics)}
  if _,e=simulateStrategyBacktestFor(cfg,inputs,cal,"unknown");e==nil{t.Fatal("missing strategy stream accepted")}
 }
+
+func TestBacktestSignalReplayDoesNotReadFutureBars(t *testing.T){
+ cal,_:=newMarketCalendar("")
+ dates:=[]string{};for d:=time.Date(2026,1,1,0,0,0,0,shanghaiNow().Location());len(dates)<100;d=d.AddDate(0,0,1){if cal.isTradingDay(d){dates=append(dates,d.Format("2006-01-02"))}}
+ adj:=make([]Bar,len(dates));raw:=make([]Bar,len(dates))
+ for i,day:=range dates{price:=20+float64(i)*.08;adj[i]=Bar{Date:day,Open:price,High:price+.3,Low:price-.3,Close:price,Volume:10000};raw[i]=adj[i]}
+ data:=BacktestMarketData{Adjusted:adj,Raw:raw,Source:"test"}
+ cutoff:=dates[75]
+ first:=buildBacktestStrategySignals(Stock{Code:"600000",Name:"测试"},data,cutoff,cal)
+ for i:=76;i<len(data.Adjusted);i++{data.Adjusted[i].Open=999;data.Adjusted[i].High=1000;data.Adjusted[i].Low=998;data.Adjusted[i].Close=999;data.Raw[i]=data.Adjusted[i]}
+ second:=buildBacktestStrategySignals(Stock{Code:"600000",Name:"测试"},data,cutoff,cal)
+ for key,a:=range first{for i:=0;i<=75;i++{if a[i]!=second[key][i]{t.Fatalf("%s signal at %d changed after future bars modified",key,i)}};for i:=76;i<len(a);i++{if second[key][i]!=""{t.Fatalf("%s generated signal after cutoff",key)}}}
+}
