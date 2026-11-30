@@ -411,4 +411,4 @@ $('backtestForm').onsubmit=async e=>{
 };
 setInterval(()=>{if(page==='backtest'&&!document.hidden)refreshBacktest()},15000);
 
-setInterval(()=>{if(page==='screening'&&!document.hidden)refreshScreening()},5000);
+setInterval(()=>{const status=screeningData?.latest?.status;if(page==='screening'&&!document.hidden&&!screeningViewedRun&&['queued','running'].includes(status))refreshScreening()},5000);
