@@ -6,6 +6,7 @@ import (
  "encoding/json"
  "errors"
  "fmt"
+ "io"
  "log"
  "math"
  "net/http"
@@ -95,7 +96,7 @@ type BacktestResult struct{
  Limitations []string `json:"limitations"`
 }
 type backtestPosition struct{
- code,name,entryDate string;shares int64;entryPrice,entryCost,entryFees,entrySlip float64;exitPending bool;exitReason string
+ code,name,entryDate,exitSignalDate string;shares int64;entryPrice,entryCost,entryFees,entrySlip float64;exitPending bool;exitReason string
 }
 type backtestFeeBreakdown struct{Commission,Stamp,Transfer,Total float64}
 func money2(v float64)float64{return math.Round(v*100)/100}
@@ -157,7 +158,7 @@ func buildBacktestSignals(stock Stock,d BacktestMarketData,endDate string,calend
  signals:=make([]string,len(d.Adjusted))
  for i:=64;i<len(d.Adjusted);i++{
   date:=d.Adjusted[i].Date;if date>endDate{break}
-  day,e:=time.Parse("2006-01-02",date);if e!=nil||!calendar.verified(day.Year())||!calendar.isTradingDay(day){continue}
+  day,e:=time.ParseInLocation("2006-01-02",date,shanghaiNow().Location());if e!=nil||!calendar.verified(day.Year())||!calendar.isTradingDay(day){continue}
   start:=i-119;if start<0{start=0}
   bars:=append([]Bar(nil),d.Adjusted[start:i+1]...)
   r:=Report{Stock:stock,Source:d.Source,Bars:bars,Indicators:calc(bars)}
@@ -216,7 +217,7 @@ func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calen
   for _,code:=range codes{
    idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx];signalDate:=in.Data.Adjusted[idx-1].Date
    pos:=positions[code];if pos==nil{continue}
-   if in.Signals[idx-1]=="sell"{pos.exitPending=true;pos.exitReason="策略转为空头/观望"}
+   if in.Signals[idx-1]=="sell"&&!pos.exitPending{pos.exitPending=true;pos.exitSignalDate=signalDate;pos.exitReason="策略转为空头/观望"}
    if !pos.exitPending||day<=pos.entryDate{continue}
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"sell",day){skipDown++;continue}
@@ -226,12 +227,11 @@ func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calen
    pnl:=money2(gross-fee.Total-pos.entryCost);ret:=0.0;if pos.entryCost>0{ret=100*pnl/pos.entryCost}
    holding:=0;for _,b:=range in.Data.Raw{if b.Date>pos.entryDate&&b.Date<=day&&b.Volume>0{holding++}}
    trades=append(trades,BacktestTrade{Code:code,Name:pos.name,EntryDate:pos.entryDate,ExitDate:day,Shares:pos.shares,EntryPrice:pos.entryPrice,ExitPrice:fill,EntryFees:pos.entryFees,ExitFees:fee.Total,SlippageCost:money2(pos.entrySlip+slip),PnL:pnl,ReturnPct:ret,HoldingBars:holding,ExitReason:pos.exitReason})
-   orders=append(orders,BacktestOrder{Code:code,Name:pos.name,Side:"sell",SignalDate:signalDate,Date:day,Shares:pos.shares,ReferencePrice:reference,Price:fill,Gross:gross,Commission:fee.Commission,StampDuty:fee.Stamp,TransferFee:fee.Transfer,SlippageCost:slip,TotalFees:fee.Total,Reason:pos.exitReason})
+   orders=append(orders,BacktestOrder{Code:code,Name:pos.name,Side:"sell",SignalDate:pos.exitSignalDate,Date:day,Shares:pos.shares,ReferencePrice:reference,Price:fill,Gross:gross,Commission:fee.Commission,StampDuty:fee.Stamp,TransferFee:fee.Transfer,SlippageCost:slip,TotalFees:fee.Total,Reason:pos.exitReason})
    delete(positions,code)
   }
   for _,code:=range codes{
-   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0||positions[code]!=nil||in.Signals[idx-1]!="buy"{continue}
-   signalsCount++
+   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};if in.Signals[idx-1]=="buy"||in.Signals[idx-1]=="sell"{signalsCount++};if positions[code]!=nil||in.Signals[idx-1]!="buy"{continue}
    bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx]
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"buy",day){skipUp++;continue}
@@ -308,7 +308,7 @@ func(a *App)backtestAPI(w http.ResponseWriter,r *http.Request){
   write(w,200,map[string]any{"busy":busy,"result":result})
  case r.Method=="POST"&&r.URL.Path=="/api/backtest/run":
   var c BacktestConfig;d:=json.NewDecoder(http.MaxBytesReader(w,r.Body,16<<10));d.DisallowUnknownFields()
-  var extra any;if d.Decode(&c)!=nil||d.Decode(&extra)!=nil&&extra!=nil{fail(w,400,"回测参数格式无效");return}
+  var extra any;if d.Decode(&c)!=nil{fail(w,400,"回测参数格式无效");return};if err:=d.Decode(&extra);err!=io.EOF{fail(w,400,"回测参数格式无效");return}
   cutoff:=expectedCompletedDay(shanghaiNow(),a.calendar)
   if e:=validateBacktestConfig(&c,a.calendar,cutoff);e!=nil{fail(w,400,e.Error());return}
   a.mu.Lock();stocks:=make([]Stock,0,len(c.Codes));for _,code:=range c.Codes{found:=false;for _,s:=range a.state.Stocks{if s.Code==code{stocks=append(stocks,s);found=true;break}};if !found{a.mu.Unlock();fail(w,400,"回测只能选择已添加的自选股");return}};a.mu.Unlock()
