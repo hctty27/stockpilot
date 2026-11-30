@@ -51,6 +51,7 @@ type EvaluationBatch struct{
  Rows []EvaluationRow `json:"rows"`
  Groups []EvaluationGroup `json:"groups"`
  Forecast ForecastStats `json:"forecast"`
+ StrategyEvaluation *StrategyEvaluation `json:"strategy_evaluation,omitempty"`
 }
 
 func evaluateReport(r Report,bars []Bar,source,cutoff string,loc *time.Location)EvaluationRow{
@@ -159,6 +160,7 @@ func(a *App)runEvaluation(){
  wg.Wait()
  for _,r:=range reports{if r.Status=="done"{s:=histories[r.Stock.Code];batch.Rows=append(batch.Rows,evaluateReport(r,s.bars,s.source,cutoff,now.Location()))}}
  batch.Groups,batch.Forecast=summarizeEvaluation(batch.Rows)
+ batch.StrategyEvaluation=summarizeStrategyEvaluation(reports,batch.Rows,now.Location())
  batch.EvaluatedAt=shanghaiNow()
  b,e:=json.Marshal(batch)
  if e==nil{_,e=a.db.Exec("INSERT INTO settings(key,value) VALUES('evaluation_result',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",b)}
