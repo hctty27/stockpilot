@@ -112,8 +112,9 @@ function renderDecisionDashboard(d){
  root.append(el('h2','规则决策仪表盘'),el('p','日线 '+d.date+' · '+d.version+' · 规则评分并非上涨概率，未经回测校准。','muted'));
  const num=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(2):'—';
  const metrics=[['综合规则评分',d.score==null?'数据不足':d.score+'/100'],['规则输入完整度',d.coverage_pct+'%'],['短期均线趋势',d.short_trend],['中期均线趋势',d.medium_trend],['20日区间下沿（潜在支撑）',num(d.range_low)],['20日区间上沿（潜在压力）',num(d.range_high)],['ATR14（简单均值）',num(d.atr14)],['ATR14 / 收盘价',num(d.atr_pct)+'%'],['波动提示',d.risk_level]];
+ const t=d.technical_context;if(t){const pct=x=>x==null?'—':num(x)+'%';metrics.push(['MA5乖离率',pct(t.bias_ma5_pct)],['MA10乖离率',pct(t.bias_ma10_pct)],['MA20乖离率',pct(t.bias_ma20_pct)],['日线放量倍数（前5根均量）',t.daily_volume_ratio==null?'—':num(t.daily_volume_ratio)+'×'],['均线排列',t.ma_alignment||'—'],['追高风险（MA5）',t.chase_risk==null?'数据不足':t.chase_risk?'超过5%阈值':'未触发5%阈值'])}
  const grid=el('div',null,'numbers');for(const [label,val] of metrics){const node=el('div');node.append(el('small',label),el('strong',val));grid.append(node)}root.append(grid);
- root.append(el('p','区间及 ATR 采用历史日线复权口径，不是实时价位或买卖指令。','muted'));
+ root.append(el('p','区间、ATR及乖离率采用历史日线复权口径；放量倍数不同于盘中量比。5%为固定规则阈值，不是买卖指令。','muted'));
  const names={technical:'技术面（40%）',fundamental:'财务面（30%）',flow:'资金面（20%）',market:'市场面（10%）'};
  for(const x of d.dimensions||[]){const section=el('details',null,'decision-dimension');const name=names[x.key]||x.key;
  section.append(el('summary',name+' · '+(x.score==null?'数据不足':x.score+'/100')+' · '+x.available+'/'+x.total+' 项输入'));
