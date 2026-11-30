@@ -92,7 +92,7 @@ async function refreshScreening(){
  finally{screeningRefreshBusy=false}
 }
 $('screeningRefresh').onclick=()=>refreshScreening();
-$('screeningLatest').onclick=()=>{screeningViewedRun=null;screeningSelectedCodes.clear();if(screeningData)renderScreening(screeningData)};
+$('screeningLatest').onclick=()=>{screeningViewedRun=null;screeningSelectedCodes.clear();refreshScreening()};
 $('screeningForm').onsubmit=async e=>{
  e.preventDefault();const run=$('screeningRun');run.disabled=true;
  try{
