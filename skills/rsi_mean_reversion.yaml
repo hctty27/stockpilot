@@ -1,0 +1,18 @@
+name: rsi_mean_reversion
+version: "1.0.0"
+display_name: RSI/KDJ 均值回归
+description: 评估震荡或超卖环境中的均值回归条件，避免强趋势逆势交易。
+category: reversal
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 40
+market_regimes: [sideways, oversold_rebound, overbought_extension]
+required_evidence: [daily_bars, quant_factors, technical, risk]
+aliases: [均值回归, RSI反转, KDJ低位金叉]
+instructions: |
+  只在非强趋势或震荡环境中评估均值回归机会。
+  检查 RSI、KDJ、MFI、布林 %B、VWAP 偏离和 ADX。
+  强空头趋势中禁止仅凭超卖指标给出 buy；超买状态也不自动等于 sell。
+  观点必须说明反转确认条件和失效风险。
