@@ -36,7 +36,7 @@ function renderScreening(data){
   const stages={queued:'等待执行',snapshot:'获取完整市场快照',hard_filter:'硬过滤与预评分',daily_factors:'计算候选日线因子',completed:'完成',failed:'失败'};
   const meta=el('div',null,'screening-summary');
   meta.append(el('strong',(labels[run.status]||run.status)+' · '+(stages[run.stage]||run.stage)));
-  meta.append(el('p','快照 '+Number(run.snapshot_count||0).toLocaleString('zh-CN')+' 只 · 支持代码 '+Number(run.supported_count||0).toLocaleString('zh-CN')+' 只 · 通过硬过滤 '+Number(run.filtered_count||0).toLocaleString('zh-CN')+' 只 · 日线评分 '+Number(run.evaluated_count||0)+' 只 · 历史缺失 '+Number(run.missing_history_count||0)+' 只','muted'));
+  meta.append(el('p','快照 '+Number(run.snapshot_count||0).toLocaleString('zh-CN')+' 只 · 支持代码 '+Number(run.supported_count||0).toLocaleString('zh-CN')+' 只 · 通过硬过滤 '+Number(run.filtered_count||0).toLocaleString('zh-CN')+' 只 · 日线进度 '+Number(run.progress_done||0)+'/'+Number(run.progress_total||0)+' · 已评分 '+Number(run.evaluated_count||0)+' 只 · 历史缺失 '+Number(run.missing_history_count||0)+' 只','muted'));
   if(run.as_of)meta.append(el('p','行情时间：'+new Date(run.as_of).toLocaleString('zh-CN')+' · 来源：'+(run.source||'—'),'muted'));
   if(run.error)meta.append(el('p','失败原因：'+run.error,'error'));
   for(const warning of run.warnings||[])meta.append(el('p','提示：'+warning,'muted'));
