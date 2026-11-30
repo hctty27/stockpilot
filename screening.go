@@ -60,6 +60,8 @@ type ScreeningRun struct {
 	SupportedCount      int                  `json:"supported_count"`
 	FilteredCount       int                  `json:"filtered_count"`
 	CandidateLimit      int                  `json:"candidate_limit"`
+	ProgressDone        int                  `json:"progress_done"`
+	ProgressTotal       int                  `json:"progress_total"`
 	EvaluatedCount      int                  `json:"evaluated_count"`
 	MissingHistoryCount int                  `json:"missing_history_count"`
 	MinAmountCNY        float64              `json:"min_amount_cny"`
@@ -81,6 +83,8 @@ type ScreeningRunSummary struct {
 	EvaluatedCount      int        `json:"evaluated_count"`
 	MissingHistoryCount int        `json:"missing_history_count"`
 	CandidateLimit      int        `json:"candidate_limit"`
+	ProgressDone        int        `json:"progress_done"`
+	ProgressTotal       int        `json:"progress_total"`
 	Error               string     `json:"error,omitempty"`
 }
 
@@ -119,7 +123,7 @@ func screeningSummary(run ScreeningRun) ScreeningRunSummary {
 		CreatedAt: run.CreatedAt, CompletedAt: run.CompletedAt, AsOf: run.AsOf,
 		SnapshotCount: run.SnapshotCount, FilteredCount: run.FilteredCount,
 		EvaluatedCount: run.EvaluatedCount, MissingHistoryCount: run.MissingHistoryCount,
-		CandidateLimit: run.CandidateLimit, Error: run.Error,
+		CandidateLimit: run.CandidateLimit, ProgressDone: run.ProgressDone, ProgressTotal: run.ProgressTotal, Error: run.Error,
 	}
 }
 
@@ -841,6 +845,7 @@ func (a *App) runScreening(run ScreeningRun) {
 	}
 	persist()
 
+	run.ProgressDone, run.ProgressTotal = 0, len(eligible)
 	jobs := make(chan int, len(eligible))
 	results := make(chan screeningDailyResult, len(eligible))
 	for i := range eligible {
@@ -864,34 +869,39 @@ func (a *App) runScreening(run ScreeningRun) {
 			}
 		}()
 	}
-	wg.Wait()
-	close(results)
-	if ctx.Err() != nil {
-		failRun(errors.New("选股任务超时，未完成全部候选日线评分"))
-		return
-	}
+	go func() {
+		wg.Wait()
+		close(results)
+	}()
 
 	evaluated := make([]ScreeningCandidate, 0, len(eligible))
 	for result := range results {
+		run.ProgressDone++
 		if result.err != nil {
 			run.MissingHistoryCount++
 			run.Excluded["daily_history_unavailable"]++
-			continue
+		} else {
+			q := buildQuantFactors(result.bars, eligible[result.index].Stock.Code, result.source)
+			if q == nil || !q.SufficientData || q.DataDate == "" {
+				run.MissingHistoryCount++
+				run.Excluded["daily_history_insufficient"]++
+			} else if q.DataDate > snapshotDate {
+				run.MissingHistoryCount++
+				run.Excluded["daily_history_future_date"]++
+			} else {
+				warning := dailyDataWarning(result.bars, shanghaiNow(), a.calendar)
+				candidate := buildScreeningCandidate(eligible[result.index], result.source, q, warning)
+				evaluated = append(evaluated, candidate)
+			}
 		}
-		q := buildQuantFactors(result.bars, eligible[result.index].Stock.Code, result.source)
-		if q == nil || !q.SufficientData || q.DataDate == "" {
-			run.MissingHistoryCount++
-			run.Excluded["daily_history_insufficient"]++
-			continue
+		run.EvaluatedCount = len(evaluated)
+		if run.ProgressDone%5 == 0 || run.ProgressDone == run.ProgressTotal {
+			persist()
 		}
-		if q.DataDate > snapshotDate {
-			run.MissingHistoryCount++
-			run.Excluded["daily_history_future_date"]++
-			continue
-		}
-		warning := dailyDataWarning(result.bars, shanghaiNow(), a.calendar)
-		candidate := buildScreeningCandidate(eligible[result.index], result.source, q, warning)
-		evaluated = append(evaluated, candidate)
+	}
+	if ctx.Err() != nil {
+		failRun(errors.New("选股任务超时，未完成全部候选日线评分"))
+		return
 	}
 	sort.Slice(evaluated, func(i, j int) bool {
 		if evaluated[i].Score != evaluated[j].Score {
