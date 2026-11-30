@@ -143,7 +143,7 @@ func collectMarketContext(ctx context.Context,code string)*MarketContext{
 	var wg sync.WaitGroup
 	var quoteErr,flowErr,industryErr error
 	wg.Add(3)
-	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=quoteFallback(ctx,code,fetchQuoteContext,fetchTencentQuotes)}()
+	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=quoteFallbackWithSina(ctx,code,fetchQuoteContext,fetchTencentQuotes)}()
 	go func(){defer wg.Done();m.Flows,flowErr=fetchFlows(ctx,code)}()
 	go func(){defer wg.Done();m.LeadingIndustries,industryErr=fetchLeadingIndustries(ctx)}()
 	wg.Wait()
