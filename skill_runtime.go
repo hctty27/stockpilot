@@ -269,7 +269,7 @@ func runSkillReview(parent context.Context, r Report, cfg AIConfig, caller skill
 				}
 				ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutSeconds)*time.Second)
 				opinion, callErr := caller(ctx, cfg, tasks[index])
-				timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(callErr, context.DeadlineExceeded)
+				timedOut := ctx.Err() != nil || errors.Is(callErr, context.DeadlineExceeded) || errors.Is(callErr, context.Canceled)
 				cancel()
 				results <- skillJobResult{
 					index: index, opinion: opinion, err: callErr,
@@ -330,6 +330,14 @@ func runSkillReview(parent context.Context, r Report, cfg AIConfig, caller skill
 		trace.Completed++
 		validOpinions = append(validOpinions, opinion)
 	}
+	order := make(map[string]int, len(tasks))
+	for i, task := range tasks { order[task.Skill.Name] = i }
+	sort.Slice(validOpinions, func(i, j int) bool { return order[validOpinions[i].SkillID] < order[validOpinions[j].SkillID] })
+	sort.SliceStable(trace.Diagnostics, func(i, j int) bool {
+		if trace.Diagnostics[i].SkillID != trace.Diagnostics[j].SkillID { return trace.Diagnostics[i].SkillID < trace.Diagnostics[j].SkillID }
+		if trace.Diagnostics[i].Reason != trace.Diagnostics[j].Reason { return trace.Diagnostics[i].Reason < trace.Diagnostics[j].Reason }
+		return trace.Diagnostics[i].Message < trace.Diagnostics[j].Message
+	})
 	trace.Synthesis = synthesizeSkillOpinions(validOpinions, len(selected), trace.Failed)
 	return trace
 }
