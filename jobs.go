@@ -77,6 +77,7 @@ func (a *App) run(jobs []Report) {
 			if r.Decision!=nil {
 				if chipErr!=nil {r.Warning=appendWarning(r.Warning,"筹码数据不可用："+chipErr.Error())} else {r.Decision.Chips=chips;if chips!=nil&&chips.Warning!=""{r.Warning=appendWarning(r.Warning,chips.Warning)}}
 				r.Decision.Checklist=buildTradingChecklist(r,r.Decision)
+				r.Decision.Strategies=buildStrategySnapshot(r,r.Decision,shanghaiNow(),a.calendar)
 			}
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
