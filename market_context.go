@@ -43,6 +43,7 @@ type MarketContext struct {
 	Indices []MarketQuote `json:"indices,omitempty"`
 	LeadingIndustries []MarketQuote `json:"leading_industries,omitempty"`
 	Flows []FundFlow `json:"flows,omitempty"`
+	Sector *StockSectorLinkage `json:"sector_linkage,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
 }
 func marketNumber(s string) *float64 {
@@ -135,21 +136,26 @@ func fetchLeadingIndustries(ctx context.Context)([]MarketQuote,error){
 	if len(out)==0{return nil,errors.New("有效行业行情为空")}
 	return out,nil
 }
-func collectMarketContext(ctx context.Context,code string)*MarketContext{
+func collectMarketContext(ctx context.Context,code string,referenceDate ...string)*MarketContext{
 	if cached,ok:=marketContextCache.get(code,time.Now());ok{return cached}
-	ctx,cancel:=context.WithTimeout(ctx,12*time.Second)
+	ctx,cancel:=context.WithTimeout(ctx,24*time.Second)
 	defer cancel()
 	m:=&MarketContext{Source:"东方财富；腾讯财经快照备用（非官方公开接口，可能延迟）"}
 	var wg sync.WaitGroup
 	var quoteErr,flowErr,industryErr error
 	wg.Add(3)
-	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=quoteFallback(ctx,code,fetchQuoteContext,fetchTencentQuotes)}()
+	go func(){defer wg.Done();m.Quote,m.Indices,quoteErr=quoteFallbackWithSina(ctx,code,fetchQuoteContext,fetchTencentQuotes)}()
 	go func(){defer wg.Done();m.Flows,flowErr=fetchFlows(ctx,code)}()
 	go func(){defer wg.Done();m.LeadingIndustries,industryErr=fetchLeadingIndustries(ctx)}()
 	wg.Wait()
 	m.FetchedAt=time.Now()
 	for _,v:=range []struct{name string;err error}{{"行情快照/指数",quoteErr},{"资金流向",flowErr},{"行业排名",industryErr}}{
 		if v.err!=nil{m.Warnings=append(m.Warnings,v.name+"不可用："+v.err.Error())}
+	}
+	if m.Quote!=nil&&len(referenceDate)>0&&referenceDate[0]!=""{
+		sectorCtx,stop:=context.WithTimeout(ctx,7*time.Second)
+		m.Sector,industryErr=fetchStockSectorLinkage(sectorCtx,*m.Quote,referenceDate[0]);stop()
+		if industryErr!=nil{m.Warnings=append(m.Warnings,"个股所属行业联动不可用："+industryErr.Error())}
 	}
 	if len(m.Warnings)==0{marketContextCache.put(code,m,time.Now())}
 	return m

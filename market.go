@@ -76,9 +76,9 @@ func fetchEastmoney(ctx context.Context, code string) ([]Bar, error) {
 	market := "0"
 	if strings.HasPrefix(code, "6") { market = "1" }
 	q := url.Values{"secid": {market+"."+code}, "klt":{"101"}, "fqt":{"1"}, "lmt":{"120"}, "end":{"20500101"}, "fields1":{"f1,f2,f3,f4,f5,f6"}, "fields2":{"f51,f52,f53,f54,f55,f56"}}
-	var response struct { Data *struct { Klines []string `json:"klines"` } `json:"data"` }
+	var response struct { Data *struct { Code string `json:"code"`; Klines []string `json:"klines"` } `json:"data"` }
 	if e := readJSON(ctx,"GET","https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode(),"",nil,&response); e != nil { return nil,e }
-	if response.Data == nil { return nil,errors.New("东方财富行情为空") }
+	if response.Data == nil || response.Data.Code!=code { return nil,errors.New("东方财富行情为空或股票代码不匹配") }
 	rows := make([][]string,0,len(response.Data.Klines))
 	for _, row := range response.Data.Klines { rows = append(rows,strings.Split(row,",")) }
 	return parseBars(rows)
@@ -100,7 +100,7 @@ func fetchWithFallback(ctx context.Context,code string,providers []marketProvide
 	return nil,"",errors.New("所有行情源失败："+strings.Join(failures,"；"))
 }
 func fetchBars(ctx context.Context, code string)([]Bar,string,error){
-	return fetchWithFallback(ctx,code,[]marketProvider{{"腾讯财经 前复权",fetchTencentAdjusted},{"东方财富 前复权",fetchEastmoney}})
+	return resilientDaily(ctx,code,dailyProviders(false),dailyBreaker,time.Now)
 }
 
 func calc(b []Bar) Indicators {

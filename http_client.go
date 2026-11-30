@@ -8,10 +8,21 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
 var client = &http.Client{Timeout: 45 * time.Second}
+
+var eastmoneyGate=struct{sync.Mutex;next map[string]time.Time}{next:map[string]time.Time{}}
+func waitEastmoneySlot(ctx context.Context,host string)error{
+ eastmoneyGate.Lock();now:=time.Now();slot:=now
+ if next:=eastmoneyGate.next[host];next.After(slot){slot=next}
+ eastmoneyGate.next[host]=slot.Add(200*time.Millisecond);eastmoneyGate.Unlock()
+ wait:=time.Until(slot);if wait<=0{return nil}
+ timer:=time.NewTimer(wait);defer timer.Stop()
+ select{case <-ctx.Done():return ctx.Err();case <-timer.C:return nil}
+}
 
 func readJSON(ctx context.Context, method, endpoint, key string, body any, out any) error {
 	if method!="GET"{return readJSONWithClient(ctx,client,method,endpoint,key,body,out)}
@@ -40,6 +51,11 @@ func readJSONWithClient(ctx context.Context, hc *http.Client, method, endpoint, 
 		return e
 	}
 	req.Header.Set("User-Agent", "StockPilot/0.1")
+	req.Header.Set("Accept","application/json")
+	if strings.HasSuffix(strings.ToLower(req.URL.Hostname()),"eastmoney.com"){
+		req.Header.Set("Referer","https://quote.eastmoney.com/")
+		if e:=waitEastmoneySlot(ctx,req.URL.Hostname());e!=nil{return e}
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
