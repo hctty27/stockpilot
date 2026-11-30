@@ -1,0 +1,18 @@
+name: bollinger_squeeze
+version: "1.0.0"
+display_name: 布林收口突破
+description: 评估布林带宽收敛、波动释放和量价方向确认。
+category: pattern
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 30
+market_regimes: [volatility_squeeze, trending_up, sideways]
+required_evidence: [daily_bars, quant_factors, technical]
+aliases: [布林收口, 波动收敛]
+instructions: |
+  评估布林带宽是否处于收敛状态，以及是否出现有方向的波动释放。
+  检查 Bollinger %B、带宽变化、ADX、VWAP、OBV 和成交量。
+  收口本身不是买入信号；没有明确突破方向或量价确认时应保持 hold。
+  识别向下破位和假突破风险。
