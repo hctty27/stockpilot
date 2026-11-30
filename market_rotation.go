@@ -130,7 +130,7 @@ func fetchAllMarketStats(parent context.Context,day string,now time.Time)(*AllMa
  if pages>1{
   jobs:=make(chan int,pages-1);results:=make(chan aSharePage,pages-1)
   for p:=2;p<=pages;p++{jobs<-p};close(jobs)
-  workers:=6;if pages-1<workers{workers=pages-1}
+  workers:=4;if pages-1<workers{workers=pages-1}
   var wg sync.WaitGroup
   for i:=0;i<workers;i++{wg.Add(1);go func(){defer wg.Done();for page:=range jobs{
    attempt,stop:=context.WithTimeout(ctx,7*time.Second);data,n,err:=fetchASharePage(attempt,page);stop()
