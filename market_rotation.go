@@ -154,7 +154,7 @@ func fetchIndustryCatalog(ctx context.Context)([]BoardPulse,error){
  industryCatalogCache.Unlock()
  q:=url.Values{"pn":{"1"},"pz":{"100"},"po":{"1"},"fid":{"f3"},"fs":{"m:90+t:2+f:!50"},"fltt":{"2"},"np":{"1"},"fields":{"f12,f14,f3"}}
  var response struct{Data *struct{Total int `json:"total"`;Diff json.RawMessage `json:"diff"`} `json:"data"`}
- if e:=readJSONWithClient(ctx,client,"GET","https://push2.eastmoney.com/api/qt/clist/get?"+q.Encode(),"",nil,&response);e!=nil{return nil,e}
+ if e:=readJSON(ctx,"GET","https://push2.eastmoney.com/api/qt/clist/get?"+q.Encode(),"",nil,&response);e!=nil{return nil,e}
  if response.Data==nil||response.Data.Total<=0||response.Data.Total>200{return nil,errors.New("行业板块目录无效")}
  rows,e:=decodeBoardRows(response.Data.Diff);if e!=nil{return nil,e}
  out:=[]BoardPulse{};seen:=map[string]bool{}
