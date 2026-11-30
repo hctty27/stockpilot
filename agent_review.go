@@ -299,6 +299,7 @@ func applyAgentGuard(r *ResearchReport,t *AgentTrace){
 		UncertainRoles:[]string{},
 		Degraded:[]AgentDegradedStage{},
 	}
+	if t.SkillRuntime!=nil&&t.SkillRuntime.Synthesis!=nil{audit.SkillSignal=t.SkillRuntime.Synthesis.FinalSignal;audit.SkillConsensus=t.SkillRuntime.Synthesis.ConsensusLevel;audit.SkillConflictSeverity=t.SkillRuntime.Synthesis.ConflictSeverity}
 	for _,stage:=range t.Stages{
 		if stage.Status!="ok"{
 			audit.Degraded=append(audit.Degraded,AgentDegradedStage{Role:stage.ID,Status:stage.Status})
