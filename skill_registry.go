@@ -237,7 +237,7 @@ func validateSkillDefinition(skill SkillDefinition) error {
 	if skill.DefaultPriority < 0 || skill.DefaultPriority > 1000 {
 		return errors.New("default_priority 必须在 0 至 1000 之间")
 	}
-	if len(skill.Aliases) > 20 || len(skill.MarketRegimes) > 12 || len(skill.RequiredEvidence) > len(allowedSkillEvidence) {
+	if len(skill.Aliases) > 20 || len(skill.MarketRegimes) > 12 || len(skill.RequiredEvidence) == 0 || len(skill.RequiredEvidence) > len(allowedSkillEvidence) {
 		return errors.New("Skill 列表字段超过数量上限")
 	}
 	seen := make(map[string]bool)
@@ -349,7 +349,7 @@ func (r *SkillRouter) Select(request SkillRouteRequest) ([]SkillDefinition, []Sk
 	}
 
 	for _, skill := range all {
-		if !skill.DefaultRouter {
+		if !skill.DefaultRouter || !skill.DefaultActive {
 			continue
 		}
 		if len(skill.MarketRegimes) > 0 && !containsString(skill.MarketRegimes, request.Regime) {
