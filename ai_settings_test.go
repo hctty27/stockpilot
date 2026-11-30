@@ -19,6 +19,37 @@ func TestAIRequest(t *testing.T){
  }));defer server.Close()
  if err:=testAI(context.Background(),AIConfig{BaseURL:server.URL+"/v1",Model:"model",APIKey:"test-key"});err!=nil{t.Fatal(err)}
 }
+func TestAIAgentModePersistence(t *testing.T) {
+	a := testApp(t)
+	h := a.auth(http.HandlerFunc(a.api))
+
+	req := httptest.NewRequest("PUT", "/api/settings/ai", strings.NewReader(`{"base_url":"http://127.0.0.1:8317/v1","model":"test-model","api_key":"test-key","agent_mode":"multi_tools"}`))
+	attachSession(t, a, req)
+	req.Header.Set("X-StockPilot", "1")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"agent_mode":"multi_tools"`) {
+		t.Fatalf("save mode: status=%d body=%s", w.Code, w.Body.String())
+	}
+
+	req = httptest.NewRequest("GET", "/api/settings/ai", nil)
+	attachSession(t, a, req)
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"agent_mode":"multi_tools"`) {
+		t.Fatalf("load mode: status=%d body=%s", w.Code, w.Body.String())
+	}
+
+	req = httptest.NewRequest("PUT", "/api/settings/ai", strings.NewReader(`{"base_url":"http://127.0.0.1:8317/v1","model":"test-model","agent_mode":"shell"}`))
+	attachSession(t, a, req)
+	req.Header.Set("X-StockPilot", "1")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid mode accepted: status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
 func TestAIConfigValidation(t *testing.T){
  for _,base:=range []string{"file:///etc/passwd","https://u:p@example.com/v1","http://example.com/v1?q=secret","http://example.com/v1#x"}{
   if (AIConfig{BaseURL:base,Model:"m",APIKey:"k"}).validate()==nil{t.Errorf("accepted %s",base)}
