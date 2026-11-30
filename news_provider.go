@@ -23,6 +23,7 @@ func cleanNews(rows []News,provider string)[]News{
   key:=strings.ToLower(strings.Join(strings.Fields(n.Title)," "))
   if key==""||titles[key]||urls[u.String()]{continue}
   n.URL=u.String();n.Provider=provider;n.Date=newsText(n.Date,80)
+  if !newsDateUsable(n.Date,time.Now()){continue}
   urls[n.URL]=true;titles[key]=true;out=append(out,n)
   if len(out)==5{break}
  }
@@ -62,5 +63,5 @@ func searchNewsWithFallback(ctx context.Context,s Stock,c RuntimeConfig,tavily,b
  return nil,"",errors.New("已配置新闻源未取得有效结果（"+strings.Join(failed,"、")+"），报告不含新闻检索结果")
 }
 func searchNews(ctx context.Context,s Stock,c RuntimeConfig)([]News,string,error){
- return searchNewsWithFallback(ctx,s,c,fetchNews,braveNews)
+ return searchSelectedNews(ctx,s,c,"")
 }
