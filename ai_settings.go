@@ -95,7 +95,7 @@ func (a *App) aiSettings(w http.ResponseWriter,r *http.Request){
 		}
 		if e:=json.NewDecoder(http.MaxBytesReader(w,r.Body,8192)).Decode(&input);e!=nil {fail(w,400,"配置格式错误");return}
 		a.mu.Lock();defer a.mu.Unlock()
-		if a.busy {fail(w,409,"分析执行期间不能修改 AI 渠道");return}
+		if a.busy || a.screeningBusy {fail(w,409,"分析或选股执行期间不能修改 AI 渠道");return}
 		c:=a.aiConfigLocked()
 		c.BaseURL=strings.TrimRight(strings.TrimSpace(input.BaseURL),"/")
 		c.Model=strings.TrimSpace(input.Model)
