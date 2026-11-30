@@ -183,15 +183,20 @@ func backtestSignal(in *BacktestStockInput,index int,key string)string{
  if in.StrategySignals!=nil{v:=in.StrategySignals[key];if index>=0&&index<len(v){return v[index]}}
  return ""
 }
+func maxMarketOrderShares(stock Stock)int64{
+ if strings.HasPrefix(stock.Code,"688")||strings.HasPrefix(stock.Code,"689"){return 50000}
+ if strings.HasPrefix(stock.Code,"300")||strings.HasPrefix(stock.Code,"301"){return 150000}
+ return 1000000
+}
 func maxAffordableShares(c BacktestConfig,stock Stock,cash,target,price float64)int64{
  if !positiveFinite(price)||cash<=0||target<=0{return 0}
- limit:=math.Min(cash,target)
+ limit:=math.Min(cash,target);orderCap:=maxMarketOrderShares(stock)
  if strings.HasPrefix(stock.Code,"688")||strings.HasPrefix(stock.Code,"689"){
-  shares:=math.Floor(limit/price);if shares>1e9{shares=1e9};lo,hi:=int64(0),int64(shares)
+  shares:=math.Floor(limit/price);if shares>float64(orderCap){shares=float64(orderCap)};lo,hi:=int64(0),int64(shares)
   for lo<hi{mid:=lo+(hi-lo+1)/2;gross:=float64(mid)*price;if gross+backtestFees(c,gross,false).Total<=cash+1e-8{lo=mid}else{hi=mid-1}}
   if lo<200{return 0};return lo
  }
- lots:=math.Floor(limit/(price*100));if lots>1e7{lots=1e7};maxLots:=int64(lots)
+ lots:=math.Floor(limit/(price*100));capLots:=float64(orderCap/100);if lots>capLots{lots=capLots};maxLots:=int64(lots)
  lo,hi:=int64(0),maxLots
  for lo<hi{mid:=lo+(hi-lo+1)/2;gross:=float64(mid*100)*price;if gross+backtestFees(c,gross,false).Total<=cash+1e-8{lo=mid}else{hi=mid-1}}
  return lo*100
