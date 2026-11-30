@@ -10,6 +10,7 @@ import (
 // Optional metrics stay nil until their minimum lookback or valid input is available.
 type QuantFactorResult struct {
 	Version string `json:"version"`
+	Code string `json:"code"`
 	DataDate string `json:"data_date"`
 	DataSource string `json:"data_source,omitempty"`
 	PriceBasis string `json:"price_basis"`
@@ -131,6 +132,7 @@ func buildQuantFactors(input []Bar,code,source string) *QuantFactorResult {
 	n:=len(bars)
 	q:=&QuantFactorResult{
 		Version:"upstream-quant-factors-compatible-v1",
+		Code:code,
 		DataSource:source,
 		PriceBasis:"前复权日线（与报告历史K线一致）",
 		BarsAnalyzed:n,
