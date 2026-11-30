@@ -82,3 +82,7 @@ CONFIG_ENCRYPTION_KEY 建议使用 openssl rand -hex 32 生成，启用后自动
 ### 行情容灾
 
 日线默认腾讯前复权 → 东方财富前复权 → 已配置的 Tushare 前复权（历史验证优先东方财富）。可选在 `.env` 设置 `TUSHARE_TOKEN`，重建容器生效；需有 `daily` 和 `adj_factor` 权限。Tushare 使用 HTTPS、同日复权因子计算，因子不完整则拒绝，不降级为未复权日线。日线源连续三次连接或服务端故障触发60秒熔断，限流直接触发；按源记录有效日线成功率。新浪财经仅用于个股/指数行情快照备用，不提供前复权日线，不混合快照字段。公开接口可能限流或变更；日线过旧可能是停牌，不自动判为最新。
+
+### 新闻搜索源
+
+支持 Tavily、Brave、博查 Web Search、SerpAPI Google 新闻、MiniMax Token Plan 搜索、SearXNG。设置页面保存或清除密钥、调整完整六项优先级、单独测试已保存的源。配置从环境变量初始化，保存后使用 SQLite 中的运行配置（配置 `CONFIG_ENCRYPTION_KEY` 后加密存储）。MiniMax 需支持搜索的 Token Plan 密钥，部署变量 `MINIMAX_SEARCH_REGION=cn` 或 `global`；普通模型密钥未必可用。SearXNG 仅使用部署变量 `SEARXNG_URL` 指定的可信实例（启用 JSON 输出），不发现公共实例。使用 HTTPS 或可信内部网络，不跟随重定向。各源最多 6 秒、整条链路最多 30 秒；首个有效结果集返回，不同时调用所有付费源。可解析的绝对日期超过 14 日或在未来的条目过滤，未知及相对日期保留并标记时效不确定；检索日期可能为页面更新时间。各源均可能受配额及网络限制。

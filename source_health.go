@@ -19,7 +19,7 @@ type SourceHealth struct{
  LastStatus string `json:"last_status"`
 }
 var sourceStats=struct{sync.Mutex;rows map[string]SourceHealth}{rows:map[string]SourceHealth{}}
-var sourceNames=[]string{"东方财富行情","东方财富财务","东方财富公告","东方财富搜索","腾讯财经","新浪财经","Tushare","腾讯财经 前复权","东方财富 前复权","Tushare 前复权","Tavily","Brave","AI","Telegram"}
+var sourceNames=[]string{"东方财富行情","东方财富财务","东方财富公告","东方财富搜索","腾讯财经","新浪财经","Tushare","腾讯财经 前复权","东方财富 前复权","Tushare 前复权","Tavily","Brave","博查","SerpAPI","MiniMax Search","SearXNG","AI","Telegram"}
 func sourceCategory(endpoint string,ai bool)string{
  u,e:=url.Parse(endpoint);if e!=nil{return ""}
  h:=u.Hostname()
@@ -33,6 +33,9 @@ func sourceCategory(endpoint string,ai bool)string{
  case "hq.sinajs.cn":return "新浪财经"
  case "api.tavily.com":return "Tavily"
  case "api.search.brave.com":return "Brave"
+ case "api.bochaai.com","api.bocha.cn":return "博查"
+ case "serpapi.com":return "SerpAPI"
+ case "api.minimaxi.com","api.minimax.io":return "MiniMax Search"
  case "api.telegram.org":return "Telegram"
  }
  if ai{return "AI"};return ""
