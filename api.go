@@ -107,7 +107,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if e:=a.enqueueLocked(selected,"");e!=nil { fail(w,500,"任务保存失败");return }
 		write(w,202,map[string]bool{"accepted":true})
 	case r.Method=="POST" && strings.HasPrefix(r.URL.Path,"/api/reports/") && strings.HasSuffix(r.URL.Path,"/retry"):
-		if a.busy { fail(w,409,"已有任务运行中");return }
+		if a.busy || a.screeningBusy { fail(w,409,"已有分析或选股任务运行中");return }
 		id:=strings.TrimSuffix(strings.TrimPrefix(r.URL.Path,"/api/reports/"),"/retry")
 		for _, old:=range a.state.Reports {
 			if old.ID!=id {continue}
