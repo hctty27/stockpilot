@@ -145,7 +145,7 @@ func(a *App)runReview(v MonitorEvent,loc *time.Location){
  var wg sync.WaitGroup;wg.Add(5)
  go func(){defer wg.Done();pulse=collectMarketPulse(ctx,v.Day,loc)}()
  go func(){defer wg.Done();c,x:=context.WithTimeout(ctx,8*time.Second);defer x();breadth,breadthErr=fetchIndexBreadth(c,v.Day,loc)}()
- go func(){defer wg.Done();_,indices,_=quoteFallback(ctx,"600000",fetchQuoteContext,fetchTencentQuotes)}()
+ go func(){defer wg.Done();_,indices,_=quoteFallbackWithSina(ctx,"600000",fetchQuoteContext,fetchTencentQuotes)}()
  go func(){defer wg.Done();c,x:=context.WithTimeout(ctx,10*time.Second);defer x();leading,le=fetchIndustryRank(c,true)}()
  go func(){defer wg.Done();c,x:=context.WithTimeout(ctx,10*time.Second);defer x();lagging,be=fetchIndustryRank(c,false)}()
  wg.Wait()
@@ -177,7 +177,7 @@ func(a *App)runAlertScan(c MonitorConfig,now time.Time){
  var wg sync.WaitGroup
  for range 4{wg.Add(1);go func(){defer wg.Done();for s:=range jobs{
   if ctx.Err()!=nil{return}
-  q,_,_:=quoteFallback(ctx,s.Code,fetchQuoteContext,fetchTencentQuotes)
+  q,_,_:=quoteFallbackWithSina(ctx,s.Code,fetchQuoteContext,fetchTencentQuotes)
   if !quoteFresh(q,shanghaiNow())&&ctx.Err()==nil{attempt,stop:=context.WithTimeout(ctx,5*time.Second);other,_,_:=fetchTencentQuotes(attempt,s.Code);stop();if quoteFresh(other,shanghaiNow()){q=other}}
   results<-result{s,q}
  }}()}

@@ -153,7 +153,7 @@ func(a *App)runEvaluation(){
  for range 4{wg.Add(1);go func(){defer wg.Done();for code:=range jobs{
   if ctx.Err()!=nil{return}
   // Explicit adjusted-price providers only; never silently mix raw and adjusted bars.
-  bars,source,e:=fetchWithFallback(ctx,code,[]marketProvider{{"东方财富 前复权",fetchEastmoney},{"腾讯财经 前复权",fetchTencentAdjusted}})
+  bars,source,e:=resilientDaily(ctx,code,dailyProviders(true),dailyBreaker,time.Now)
   if e==nil{mu.Lock();histories[code]=series{bars,source};mu.Unlock()}
  }}()}
  wg.Wait()

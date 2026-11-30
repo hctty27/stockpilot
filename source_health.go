@@ -19,16 +19,18 @@ type SourceHealth struct{
  LastStatus string `json:"last_status"`
 }
 var sourceStats=struct{sync.Mutex;rows map[string]SourceHealth}{rows:map[string]SourceHealth{}}
-var sourceNames=[]string{"东方财富行情","东方财富财务","东方财富公告","东方财富搜索","腾讯财经","Tavily","Brave","AI","Telegram"}
+var sourceNames=[]string{"东方财富行情","东方财富财务","东方财富公告","东方财富搜索","腾讯财经","新浪财经","Tushare","腾讯财经 前复权","东方财富 前复权","Tushare 前复权","Tavily","Brave","AI","Telegram"}
 func sourceCategory(endpoint string,ai bool)string{
  u,e:=url.Parse(endpoint);if e!=nil{return ""}
  h:=u.Hostname()
  switch h{
- case "push2.eastmoney.com","push2his.eastmoney.com","push2delay.eastmoney.com":return "东方财富行情"
- case "datacenter-web.eastmoney.com":return "东方财富财务"
+ case "push2.eastmoney.com","push2his.eastmoney.com","push2delay.eastmoney.com","push2ex.eastmoney.com":return "东方财富行情"
+ case "datacenter-web.eastmoney.com","datacenter.eastmoney.com":return "东方财富财务"
  case "np-anotice-stock.eastmoney.com","np-cnotice-stock.eastmoney.com":return "东方财富公告"
  case "search-codetable.eastmoney.com","searchadapter.eastmoney.com":return "东方财富搜索"
  case "qt.gtimg.cn","web.ifzq.gtimg.cn":return "腾讯财经"
+ case "api.tushare.pro":return "Tushare"
+ case "hq.sinajs.cn":return "新浪财经"
  case "api.tavily.com":return "Tavily"
  case "api.search.brave.com":return "Brave"
  case "api.telegram.org":return "Telegram"
