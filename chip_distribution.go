@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -31,7 +34,8 @@ type ChipDistribution struct {
 	High90 float64 `json:"high90"`
 	Concentration70Pct float64 `json:"concentration70_pct"`
 	Concentration90Pct float64 `json:"concentration90_pct"`
-	SeedResidualPct float64 `json:"seed_residual_pct"`
+	SeedResidualPct float64 `json:"seed_residual_pct,omitempty"`
+	Warning string `json:"warning,omitempty"`
 	Bins []ChipBin `json:"bins"`
 }
 
@@ -118,13 +122,91 @@ func estimateChips(days []chipDay) (*ChipDistribution,error) {
 	return out,nil
 }
 
+// buildTushareChipDistribution reproduces the upstream Tushare CYQ metric
+// contract from the actual per-price distribution, rather than estimating chips
+// from daily high/low ranges.
+func buildTushareChipDistribution(chips,daily tushareTable,code string,reference Bar)(*ChipDistribution,error){
+ symbol:=financialSecuCode(code)
+ date,err:=time.Parse("2006-01-02",reference.Date);if err!=nil{return nil,errors.New("筹码参考日期无效")}
+ tradeDate:=date.Format("20060102")
+ dailyRows,err:=tushareRows(daily,[]string{"ts_code","trade_date","close"});if err!=nil{return nil,err}
+ if len(dailyRows)!=1||quoteString(dailyRows[0]["ts_code"])!=symbol||quoteString(dailyRows[0]["trade_date"])!=tradeDate{return nil,errors.New("Tushare 日线收盘价身份或日期不匹配")}
+ close:=quoteNumber(dailyRows[0]["close"]);if !validSignal(close)||*close<=0{return nil,errors.New("Tushare 当日收盘价无效")}
+ tolerance:=math.Max(.02,*close*.0005)
+ if math.Abs(*close-reference.Close)>tolerance{return nil,errors.New("Tushare 未复权收盘价与报告日线价格基准不一致")}
+ fields:=map[string]int{}
+ for i,name:=range chips.Fields{if _,ok:=fields[name];ok{return nil,errors.New("Tushare CYQ 字段重复")};fields[name]=i}
+ for _,name:=range []string{"ts_code","trade_date","price","percent"}{if _,ok:=fields[name];!ok{return nil,errors.New("Tushare CYQ 必要字段缺失")}}
+ if len(chips.Items)==0||len(chips.Items)>6000{return nil,errors.New("Tushare CYQ 行数为空或超过6000")}
+ type point struct{price,weight float64}
+ points:=make([]point,0,len(chips.Items));total:=0.0
+ for _,row:=range chips.Items{
+  if len(row)!=len(chips.Fields){return nil,errors.New("Tushare CYQ 行列数不匹配")}
+  value:=func(name string)json.RawMessage{return row[fields[name]]}
+  if quoteString(value("ts_code"))!=symbol||quoteString(value("trade_date"))!=tradeDate{return nil,errors.New("Tushare CYQ 股票或交易日期不匹配")}
+  price,weight:=quoteNumber(value("price")),quoteNumber(value("percent"))
+  if !validSignal(price)||*price<=0||!validSignal(weight)||*weight<0{return nil,errors.New("Tushare CYQ 价格或占比无效")}
+  if *weight==0{continue}
+  points=append(points,point{*price,*weight});total+=*weight
+ }
+ if len(points)==0||!positiveFinite(total){return nil,errors.New("Tushare CYQ 有效筹码为空")}
+ sort.Slice(points,func(i,j int)bool{return points[i].price<points[j].price})
+ out:=&ChipDistribution{Source:"Tushare cyq_chips",Method:"tushare-cyq-chips-v1",Date:reference.Date,Bins:make([]ChipBin,0,len(points))}
+ mean,profit,cumulative:=0.0,0.0,0.0
+ quantile:=func(target float64)float64{sum:=0.0;for _,p:=range points{sum+=100*p.weight/total;if sum+1e-10>=target{return p.price}};return points[len(points)-1].price}
+ for _,p:=range points{
+  weight:=100*p.weight/total
+  out.Bins=append(out.Bins,ChipBin{Price:p.price,WeightPct:weight})
+  mean+=p.price*weight/100
+  if p.price<=*close{profit+=weight}
+  cumulative+=weight
+ }
+ out.AverageCost=mean
+ out.ProfitPct=math.Max(0,math.Min(100,profit))
+ out.Low90,out.High90=quantile(5),quantile(95)
+ out.Low70,out.High70=quantile(15),quantile(85)
+ if out.High70+out.Low70>0{out.Concentration70Pct=100*(out.High70-out.Low70)/(out.High70+out.Low70)}
+ if out.High90+out.Low90>0{out.Concentration90Pct=100*(out.High90-out.Low90)/(out.High90+out.Low90)}
+ if math.Abs(cumulative-100)>1e-6{return nil,errors.New("Tushare CYQ 占比归一化异常")}
+ return out,nil
+}
+
+func fetchTushareChipDistribution(ctx context.Context,code string,reference Bar)(*ChipDistribution,error){
+ token:=strings.TrimSpace(os.Getenv("TUSHARE_TOKEN"))
+ if token==""||!codeRE.MatchString(code){return nil,errors.New("Tushare 未配置或股票代码无效")}
+ date,err:=time.Parse("2006-01-02",reference.Date);if err!=nil{return nil,errors.New("筹码参考日期无效")}
+ symbol:=financialSecuCode(code);tradeDate:=date.Format("20060102")
+ params:=map[string]string{"ts_code":symbol,"trade_date":tradeDate}
+ chips,err:=callTushare(ctx,token,"cyq_chips",params,"ts_code,trade_date,price,percent");if err!=nil{return nil,err}
+ daily,err:=callTushare(ctx,token,"daily",params,"ts_code,trade_date,close");if err!=nil{return nil,err}
+ return buildTushareChipDistribution(chips,daily,code,reference)
+}
+
+func fetchEstimatedChipDistribution(ctx context.Context,code string,reference Bar)(*ChipDistribution,error){
+ q:=url.Values{"secid":{eastSecID(code)},"klt":{"101"},"fqt":{"1"},"lmt":{"120"},"end":{"20500101"},"fields1":{"f1,f2,f3,f4,f5,f6"},"fields2":{"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"}}
+ var response struct{Data *struct{Code string `json:"code"`;Klines []string `json:"klines"`} `json:"data"`}
+ if err:=readJSON(ctx,"GET","https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode(),"",nil,&response);err!=nil{return nil,errors.New("东方财富换手率请求失败")}
+ if response.Data==nil||response.Data.Code!=code{return nil,errors.New("换手率行情为空或股票代码不一致")}
+ days,err:=parseChipDays(response.Data.Klines);if err!=nil{return nil,err}
+ last:=days[len(days)-1]
+ if last.date!=reference.Date||math.Abs(last.close-reference.Close)>.02{return nil,errors.New("筹码日线与报告日期或收盘价不一致")}
+ return estimateChips(days)
+}
+
+// Prefer the upstream-compatible raw CYQ distribution when the configured
+// Tushare account has permission. Keep the transparent local estimate as fallback.
 func fetchChipDistribution(ctx context.Context,code string,reference Bar)(*ChipDistribution,error){
-	q:=url.Values{"secid":{eastSecID(code)},"klt":{"101"},"fqt":{"1"},"lmt":{"120"},"end":{"20500101"},"fields1":{"f1,f2,f3,f4,f5,f6"},"fields2":{"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"}}
-	var response struct{Data *struct{Code string `json:"code"`;Klines []string `json:"klines"`} `json:"data"`}
-	if err:=readJSON(ctx,"GET","https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode(),"",nil,&response);err!=nil{return nil,errors.New("东方财富换手率请求失败")}
-	if response.Data==nil||response.Data.Code!=code{return nil,errors.New("换手率行情为空或股票代码不一致")}
-	days,err:=parseChipDays(response.Data.Klines);if err!=nil{return nil,err}
-	last:=days[len(days)-1]
-	if last.date!=reference.Date||math.Abs(last.close-reference.Close)>.02{return nil,errors.New("筹码日线与报告日期或收盘价不一致")}
-	return estimateChips(days)
+ token:=strings.TrimSpace(os.Getenv("TUSHARE_TOKEN"))
+ if token!=""{
+  sourceCtx,cancel:=context.WithTimeout(ctx,3*time.Second)
+  exact,sourceErr:=fetchTushareChipDistribution(sourceCtx,code,reference);cancel()
+  if sourceErr==nil{return exact,nil}
+  estimated,estimateErr:=fetchEstimatedChipDistribution(ctx,code,reference)
+  if estimateErr!=nil{return nil,fmt.Errorf("Tushare CYQ 不可用且东方财富模型估算失败：%w",estimateErr)}
+  estimated.Warning="Tushare CYQ 不可用，已降级为模型估算；该结果不等同上游原始筹码分布。"
+  return estimated,nil
+ }
+ estimated,err:=fetchEstimatedChipDistribution(ctx,code,reference)
+ if err==nil{estimated.Warning="未配置 TUSHARE_TOKEN，当前使用模型估算；该结果不等同上游原始筹码分布。"}
+ return estimated,err
 }
