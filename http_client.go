@@ -14,6 +14,16 @@ import (
 
 var client = &http.Client{Timeout: 45 * time.Second}
 
+var eastmoneyGate=struct{sync.Mutex;next map[string]time.Time}{next:map[string]time.Time{}}
+func waitEastmoneySlot(ctx context.Context,host string)error{
+ eastmoneyGate.Lock();now:=time.Now();slot:=now
+ if next:=eastmoneyGate.next[host];next.After(slot){slot=next}
+ eastmoneyGate.next[host]=slot.Add(120*time.Millisecond);eastmoneyGate.Unlock()
+ wait:=time.Until(slot);if wait<=0{return nil}
+ timer:=time.NewTimer(wait);defer timer.Stop()
+ select{case <-ctx.Done():return ctx.Err();case <-timer.C:return nil}
+}
+
 func readJSON(ctx context.Context, method, endpoint, key string, body any, out any) error {
 	if method!="GET"{return readJSONWithClient(ctx,client,method,endpoint,key,body,out)}
  // Only idempotent market reads are retried; never replay AI or notification POSTs.
