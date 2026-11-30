@@ -51,7 +51,7 @@ func validateBacktestConfig(c *BacktestConfig,cal MarketCalendar,cutoff string)e
 }
 
 type BacktestMarketData struct{Adjusted []Bar;Raw []Bar;Source string}
-type BacktestStockInput struct{Stock Stock;Data BacktestMarketData;Signals []string}
+type BacktestStockInput struct{Stock Stock;Data BacktestMarketData;Signals []string;StrategySignals map[string][]string}
 type BacktestMetrics struct{
  InitialEquity float64 `json:"initial_equity"`
  FinalEquity float64 `json:"final_equity"`
@@ -88,10 +88,11 @@ type BacktestOpenPosition struct{
  Code string `json:"code"`;Name string `json:"name"`;EntryDate string `json:"entry_date"`;Shares int64 `json:"shares"`
  EntryPrice float64 `json:"entry_price"`;MarkPrice float64 `json:"mark_price"`;MarketValue float64 `json:"market_value"`;UnrealizedPnL float64 `json:"unrealized_pnl"`
 }
+type BacktestStrategyComparison struct{ID string `json:"id"`;Name string `json:"name"`;Metrics BacktestMetrics `json:"metrics"`}
 type BacktestResult struct{
  Status string `json:"status"`;Error string `json:"error,omitempty"`;CreatedAt time.Time `json:"created_at"`
  Config BacktestConfig `json:"config"`;DataSources map[string]string `json:"data_sources"`
- Metrics BacktestMetrics `json:"metrics"`;EquityCurve []BacktestEquityPoint `json:"equity_curve"`
+ Metrics BacktestMetrics `json:"metrics"`;StrategyComparisons []BacktestStrategyComparison `json:"strategy_comparisons"`;EquityCurve []BacktestEquityPoint `json:"equity_curve"`
  Trades []BacktestTrade `json:"trades"`;Orders []BacktestOrder `json:"orders"`;OpenPositions []BacktestOpenPosition `json:"open_positions"`
  Limitations []string `json:"limitations"`
 }
@@ -154,8 +155,9 @@ func fetchBacktestMarketData(ctx context.Context,code string)(BacktestMarketData
  }
  return BacktestMarketData{},errors.New("无法取得日期严格匹配的原始/前复权日线："+strings.Join(failures,"；"))
 }
-func buildBacktestSignals(stock Stock,d BacktestMarketData,endDate string,calendar MarketCalendar)[]string{
- signals:=make([]string,len(d.Adjusted))
+func buildBacktestStrategySignals(stock Stock,d BacktestMarketData,endDate string,calendar MarketCalendar)map[string][]string{
+ signals:=map[string][]string{"combined":make([]string,len(d.Adjusted))}
+ for _,def:=range strategyDefinitions{signals[def.ID]=make([]string,len(d.Adjusted))}
  for i:=64;i<len(d.Adjusted);i++{
   date:=d.Adjusted[i].Date;if date>endDate{break}
   day,e:=time.ParseInLocation("2006-01-02",date,shanghaiNow().Location());if e!=nil||!calendar.verified(day.Year())||!calendar.isTradingDay(day){continue}
@@ -164,9 +166,22 @@ func buildBacktestSignals(stock Stock,d BacktestMarketData,endDate string,calend
   r:=Report{Stock:stock,Source:d.Source,Bars:bars,Indicators:calc(bars)}
   decision:=buildDecision(r);if decision==nil{continue}
   snap:=buildHistoricalStrategySnapshot(r,decision,day.Add(16*time.Hour),calendar)
-  if snap.Status=="ready"{signals[i]=snap.FinalSignal}
+  if snap.Status=="ready"&&len(snap.Blockers)==0{signals["combined"][i]=snap.FinalSignal}
+  // Each rule opinion is independently evaluated, but global risk blockers
+  // suppress buys. A blocked/stale data snapshot contains only unavailable votes.
+  if snap.Status=="blocked"&&len(snap.Blockers)==0{continue}
+  for _,op:=range snap.Opinions{
+   if op.Signal=="buy"&&len(snap.Blockers)>0{continue}
+   if op.Signal=="buy"||op.Signal=="sell"{signals[op.ID][i]=op.Signal}
+  }
  }
  return signals
+}
+func buildBacktestSignals(stock Stock,d BacktestMarketData,endDate string,calendar MarketCalendar)[]string{return buildBacktestStrategySignals(stock,d,endDate,calendar)["combined"]}
+func backtestSignal(in *BacktestStockInput,index int,key string)string{
+ if key=="combined"{if index>=0&&index<len(in.Signals){return in.Signals[index]};return ""}
+ if in.StrategySignals!=nil{v:=in.StrategySignals[key];if index>=0&&index<len(v){return v[index]}}
+ return ""
 }
 func maxAffordableLots(c BacktestConfig,cash,target,price float64,sell bool)int64{
  if !positiveFinite(price)||cash<=0||target<=0{return 0}
@@ -181,7 +196,8 @@ func maxAffordableLots(c BacktestConfig,cash,target,price float64,sell bool)int6
 func markEquity(cash float64,positions map[string]*backtestPosition,prices map[string]float64)float64{
  v:=cash;for code,p:=range positions{price:=prices[code];if !positiveFinite(price){price=p.entryPrice};v+=float64(p.shares)*price};return v
 }
-func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calendar MarketCalendar)(*BacktestResult,error){
+func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calendar MarketCalendar)(*BacktestResult,error){return simulateStrategyBacktestFor(c,inputs,calendar,"combined")}
+func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,calendar MarketCalendar,signalKey string)(*BacktestResult,error){
  result:=&BacktestResult{Status:"done",CreatedAt:shanghaiNow(),Config:c,DataSources:map[string]string{},EquityCurve:[]BacktestEquityPoint{},Trades:[]BacktestTrade{},Orders:[]BacktestOrder{},OpenPositions:[]BacktestOpenPosition{},Limitations:[]string{
   "策略信号在每个历史收盘后，仅使用截至当日的前复权日线重新计算；下一根有效日线开盘才允许执行，避免未来函数",
   "前复权价格用于资金曲线和费用名义金额，原始未复权OHLC仅用于涨跌停锁板检查；这是连续价格基准下的模拟资金，不是历史券商对账单",
@@ -191,7 +207,7 @@ func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calen
   "策略为当前strategy-rules-v1确定性规则的历史逐日重算，不是AI Agent历史预测；未使用当前AI报告或未来财务/新闻信息",
  }}
  if len(inputs)==0{return nil,errors.New("没有可回测的股票行情")}
- for _,in:=range inputs{if e:=validateBacktestMarketData(in.Data);e!=nil{return nil,fmt.Errorf("%s：%w",in.Stock.Code,e)};if len(in.Signals)!=len(in.Data.Adjusted){return nil,errors.New("策略信号与日线长度不一致")};result.DataSources[in.Stock.Code]=in.Data.Source}
+ for _,in:=range inputs{if e:=validateBacktestMarketData(in.Data);e!=nil{return nil,fmt.Errorf("%s：%w",in.Stock.Code,e)};if signalKey=="combined"&&len(in.Signals)!=len(in.Data.Adjusted){return nil,errors.New("综合策略信号与日线长度不一致")};if signalKey!="combined"&&(in.StrategySignals==nil||len(in.StrategySignals[signalKey])!=len(in.Data.Adjusted)){return nil,errors.New("单策略信号与日线长度不一致")};result.DataSources[in.Stock.Code]=in.Data.Source}
  startIdx:=map[string]int{};endIdx:=map[string]int{}
  for _,in:=range inputs{
   i:=sort.Search(len(in.Data.Adjusted),func(i int)bool{return in.Data.Adjusted[i].Date>=c.StartDate})
@@ -217,7 +233,7 @@ func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calen
   for _,code:=range codes{
    idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx];signalDate:=in.Data.Adjusted[idx-1].Date
    pos:=positions[code];if pos==nil{continue}
-   if in.Signals[idx-1]=="sell"&&!pos.exitPending{pos.exitPending=true;pos.exitSignalDate=signalDate;pos.exitReason="策略转为空头/观望"}
+   if backtestSignal(in,idx-1,signalKey)=="sell"&&!pos.exitPending{pos.exitPending=true;pos.exitSignalDate=signalDate;pos.exitReason="策略转为空头/观望"}
    if !pos.exitPending||day<=pos.entryDate{continue}
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"sell",day){skipDown++;continue}
@@ -231,7 +247,7 @@ func simulateStrategyBacktest(c BacktestConfig,inputs []BacktestStockInput,calen
    delete(positions,code)
   }
   for _,code:=range codes{
-   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};if in.Signals[idx-1]=="buy"||in.Signals[idx-1]=="sell"{signalsCount++};if positions[code]!=nil||in.Signals[idx-1]!="buy"{continue}
+   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};if backtestSignal(in,idx-1,signalKey)=="buy"||in.Signals[idx-1]=="sell"{signalsCount++};if positions[code]!=nil||backtestSignal(in,idx-1,signalKey)!="buy"{continue}
    bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx]
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"buy",day){skipUp++;continue}
@@ -277,11 +293,17 @@ func runStrategyBacktest(ctx context.Context,c BacktestConfig,stocks []Stock,cal
  inputs:=make([]BacktestStockInput,len(stocks));jobs:=make(chan int,len(stocks));for i:=range stocks{jobs<-i};close(jobs)
  var mu sync.Mutex;var wg sync.WaitGroup;var firstErr error
  for range min(3,len(stocks)){wg.Add(1);go func(){defer wg.Done();for i:=range jobs{if ctx.Err()!=nil{return};data,e:=fetchBacktestMarketData(ctx,stocks[i].Code);if e==nil{start:=sort.Search(len(data.Adjusted),func(j int)bool{return data.Adjusted[j].Date>=c.StartDate});if start<65||start>=len(data.Adjusted){e=errors.New("起始日期前不足65根预热日线")}else if data.Adjusted[len(data.Adjusted)-1].Date<c.EndDate{e=errors.New("行情未覆盖结束日期")}}
-   if e==nil{inputs[i]=BacktestStockInput{Stock:stocks[i],Data:data,Signals:buildBacktestSignals(stocks[i],data,c.EndDate,calendar)}}
+   if e==nil{strategySignals:=buildBacktestStrategySignals(stocks[i],data,c.EndDate,calendar);inputs[i]=BacktestStockInput{Stock:stocks[i],Data:data,Signals:strategySignals["combined"],StrategySignals:strategySignals}}
    mu.Lock();if e!=nil&&firstErr==nil{firstErr=fmt.Errorf("%s：%w",stocks[i].Code,e)};mu.Unlock()
   } }()}
  wg.Wait();if firstErr!=nil{return nil,firstErr};if e:=ctx.Err();e!=nil{return nil,e}
- return simulateStrategyBacktest(c,inputs,calendar)
+ result,e:=simulateStrategyBacktest(c,inputs,calendar);if e!=nil{return nil,e}
+ result.StrategyComparisons=append(result.StrategyComparisons,BacktestStrategyComparison{ID:"combined",Name:"五策略综合信号",Metrics:result.Metrics})
+ for _,def:=range strategyDefinitions{
+  individual,err:=simulateStrategyBacktestFor(c,inputs,calendar,def.ID);if err!=nil{return nil,fmt.Errorf("%s回测失败：%w",def.Name,err)}
+  result.StrategyComparisons=append(result.StrategyComparisons,BacktestStrategyComparison{ID:def.ID,Name:def.Name,Metrics:individual.Metrics})
+ }
+ return result,nil
 }
 func(a *App)backtestResult()(*BacktestResult,error){
  var b []byte;e:=a.db.QueryRow("SELECT value FROM settings WHERE key='backtest_result'").Scan(&b)
