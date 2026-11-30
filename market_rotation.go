@@ -96,17 +96,21 @@ func aggregateAShareRows(rows []map[string]json.RawMessage,day string,now time.T
   if len(code)!=6||name==""||seen[code]{return nil,errors.New("全市场股票代码缺失或重复")}
   for _,r:=range code{if r<'0'||r>'9'{return nil,errors.New("全市场包含非数字股票代码")}}
   seen[code]=true
-  amount:=quoteNumber(row["f6"]);if !validSignal(amount)||*amount<0{return nil,errors.New("全市场成交额字段缺失或无效")}
+  amount:=quoteNumber(row["f6"]);price,pre:=quoteNumber(row["f2"]),quoteNumber(row["f18"]);volume:=quoteNumber(row["f5"])
+  if amount==nil{
+   if price==nil&&(volume==nil||*volume==0){s.NoTrade++;continue}
+   return nil,errors.New("有行情但成交额字段缺失")
+  }
+  if !validSignal(amount)||*amount<0{return nil,errors.New("全市场成交额字段无效")}
   s.TotalAmountCNY+=*amount
+  if *amount==0{s.NoTrade++;continue}
+  if !validSignal(price)||*price<=0||!validSignal(pre)||*pre<=0{return nil,errors.New("有成交股票缺少有效现价或昨收")}
   if stamp:=quoteNumber(row["f124"]);validSignal(stamp)&&*stamp>0{
    if *stamp>float64(now.Add(time.Minute).Unix()){return nil,errors.New("全市场行情时间来自未来")}
    t:=time.Unix(int64(*stamp),0).In(shanghaiNow().Location())
    if t.Format("2006-01-02")!=day{return nil,errors.New("全市场行情日期与复盘日期不一致")}
    stamps=append(stamps,t)
   }
-  if *amount==0{s.NoTrade++;continue}
-  price,pre:=quoteNumber(row["f2"]),quoteNumber(row["f18"])
-  if !validSignal(price)||*price<=0||!validSignal(pre)||*pre<=0{return nil,errors.New("有成交股票缺少有效现价或昨收")}
   s.Active++
   if *price>*pre{s.Up++}else if *price<*pre{s.Down++}else{s.Flat++}
   ratio:=marketLimitRatio(code,name)
