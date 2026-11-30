@@ -27,7 +27,7 @@ Built-in and custom Skill definitions use YAML with these fields:
 - `required_evidence`: allowlisted evidence sections only.
 - `instructions`: operator-authored strategy criteria.
 
-Unknown YAML fields are rejected. Each file is limited to 64 KiB; custom directories are limited to 100 YAML files. Invalid custom definitions are skipped with diagnostics; built-in definitions remain available. A custom Skill with the same ID overrides a built-in Skill. Duplicate custom IDs are rejected deterministically.
+Unknown YAML fields are rejected. Each file is limited to 64 KiB; custom directories are limited to 100 YAML files. Invalid custom definitions are skipped with diagnostics; built-in definitions remain available. A custom Skill with the same ID overrides a built-in Skill. Duplicate custom IDs are rejected deterministically. This is a restricted StockPilot YAML contract, not a drop-in parser for upstream Skill bundles; upstream-specific core rules and tool declarations need explicit conversion.
 
 ### Opinion contract
 
