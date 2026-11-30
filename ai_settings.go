@@ -16,10 +16,12 @@ type AIConfig struct {
 	BaseURL string `json:"base_url"`
 	Model string `json:"model"`
 	APIKey string `json:"api_key"`
+	AgentMode string `json:"agent_mode,omitempty"`
 }
 var aiHTTPClient = &http.Client{Timeout:45*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
 
 func (c AIConfig) validate() error {
+	if c.AgentMode!=""&&!validAgentMode(c.AgentMode){return errors.New("分析模式必须为 single、multi 或 multi_tools")}
 	u,e:=url.Parse(c.BaseURL)
 	if e!=nil || u.Hostname()=="" || (u.Scheme!="http" && u.Scheme!="https") || u.User!=nil || u.RawQuery!="" || u.Fragment!="" || u.Opaque!="" || strings.ContainsAny(c.BaseURL,"\r\n\t ") {
 		return errors.New("请输入有效的 HTTP/HTTPS API Base URL，不含凭据、查询参数或片段")
@@ -32,7 +34,7 @@ func (a *App) aiConfigLocked() AIConfig {
 	return AIConfig{BaseURL:os.Getenv("AI_BASE_URL"),Model:os.Getenv("AI_MODEL"),APIKey:os.Getenv("AI_API_KEY")}
 }
 func aiPublic(c AIConfig) map[string]any {
-	return map[string]any{"base_url":c.BaseURL,"model":c.Model,"has_key":c.APIKey!="","configured":c.validate()==nil}
+	return map[string]any{"base_url":c.BaseURL,"model":c.Model,"has_key":c.APIKey!="","configured":c.validate()==nil,"agent_mode":c.effectiveAgentMode()}
 }
 func testAI(ctx context.Context,c AIConfig) error {
 	if e:=c.validate();e!=nil{return e}
@@ -48,7 +50,7 @@ func (a *App) aiSettings(w http.ResponseWriter,r *http.Request){
 		a.mu.Lock();c:=a.aiConfigLocked();a.mu.Unlock()
 		write(w,200,aiPublic(c))
 	case r.Method=="PUT" && r.URL.Path=="/api/settings/ai":
-		var input struct { BaseURL string `json:"base_url"`; Model string `json:"model"`; APIKey *string `json:"api_key"` }
+		var input struct { BaseURL string `json:"base_url"`; Model string `json:"model"`; APIKey *string `json:"api_key"`; AgentMode *string `json:"agent_mode"` }
 		if e:=json.NewDecoder(http.MaxBytesReader(w,r.Body,8192)).Decode(&input);e!=nil {fail(w,400,"配置格式错误");return}
 		a.mu.Lock();defer a.mu.Unlock()
 		if a.busy {fail(w,409,"分析执行期间不能修改 AI 渠道");return}
@@ -56,6 +58,7 @@ func (a *App) aiSettings(w http.ResponseWriter,r *http.Request){
 		c.BaseURL=strings.TrimRight(strings.TrimSpace(input.BaseURL),"/")
 		c.Model=strings.TrimSpace(input.Model)
 		if input.APIKey!=nil {c.APIKey=strings.TrimSpace(*input.APIKey)}
+		if input.AgentMode!=nil {if !validAgentMode(*input.AgentMode){fail(w,400,"无效分析模式");return};c.AgentMode=*input.AgentMode}
 		if e:=c.validate();e!=nil {fail(w,400,e.Error());return}
 		old:=a.state.AI
 		a.state.AI=&c
