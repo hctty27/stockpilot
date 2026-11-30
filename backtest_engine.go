@@ -225,6 +225,7 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
  positions:=map[string]*backtestPosition{};lastPrices:=map[string]float64{};cash:=c.InitialCapital;peak:=c.InitialCapital;totalFees:=0.0;signalsCount:=0;skipUp,skipDown,skipSuspended:=0,0,0;orders:=[]BacktestOrder{};trades:=[]BacktestTrade{};curve:=[]BacktestEquityPoint{};dailyReturns:=[]float64{};prevEquity:=c.InitialCapital
  stocks:=map[string]Stock{};for _,in:=range inputs{stocks[in.Stock.Code]=in.Stock}
  for _,day:=range dates{
+  soldToday:=map[string]bool{}
   // Update close marks only after the open orders for this session are processed.
   dayBars:=map[string]int{}
   for _,in:=range inputs{if idx,ok:=indexes[in.Stock.Code][day];ok{dayBars[in.Stock.Code]=idx;if in.Data.Adjusted[idx].Volume>0{lastPrices[in.Stock.Code]=in.Data.Adjusted[idx].Open}}}
@@ -244,10 +245,10 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
    holding:=0;for _,b:=range in.Data.Raw{if b.Date>pos.entryDate&&b.Date<=day&&b.Volume>0{holding++}}
    trades=append(trades,BacktestTrade{Code:code,Name:pos.name,EntryDate:pos.entryDate,ExitDate:day,Shares:pos.shares,EntryPrice:pos.entryPrice,ExitPrice:fill,EntryFees:pos.entryFees,ExitFees:fee.Total,SlippageCost:money2(pos.entrySlip+slip),PnL:pnl,ReturnPct:ret,HoldingBars:holding,ExitReason:pos.exitReason})
    orders=append(orders,BacktestOrder{Code:code,Name:pos.name,Side:"sell",SignalDate:pos.exitSignalDate,Date:day,Shares:pos.shares,ReferencePrice:reference,Price:fill,Gross:gross,Commission:fee.Commission,StampDuty:fee.Stamp,TransferFee:fee.Transfer,SlippageCost:slip,TotalFees:fee.Total,Reason:pos.exitReason})
-   delete(positions,code)
+   delete(positions,code);soldToday[code]=true
   }
   for _,code:=range codes{
-   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};signal:=backtestSignal(in,idx-1,signalKey);if signal=="buy"||signal=="sell"{signalsCount++};if positions[code]!=nil||signal!="buy"{continue}
+   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};signal:=backtestSignal(in,idx-1,signalKey);if signal=="buy"||signal=="sell"{signalsCount++};if positions[code]!=nil||soldToday[code]||signal!="buy"{continue}
    bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx]
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"buy",day){skipUp++;continue}
