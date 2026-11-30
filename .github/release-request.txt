@@ -1,4 +1,4 @@
 Explicit GHCR publish request
-Source: 539e7106182ee0aad1fbf31d3b61029f9b5bea55
-Reason: publish P1.3 quantitative factor engine after PR #17 merge
+Source: 5f27afbdbc1f637dd7015cba59d05df6245a4337
+Reason: publish cumulative PR #19 with P1.4-P1.6 strategy engine, multi-agent analysis, and first-stage backtesting
 Requested: 2026-11-30
