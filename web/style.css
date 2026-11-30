@@ -56,3 +56,5 @@ select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(
 .position-form{display:grid;gap:12px}.position-form label{display:grid;gap:6px}.position-form label:has(input[type=checkbox]){display:flex;align-items:center}.position-row{padding:14px 0;border-bottom:1px solid var(--line)}.position-row .numbers{margin-top:10px}
 
 #askMessages{display:grid;gap:12px;margin:16px 0}.ask-message{border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}.ask-message.user{margin-left:10%}.ask-message.assistant{margin-right:5%}#askQuestion{width:100%;font:inherit;resize:vertical;padding:10px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px}
+
+.backtest-stocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0 16px}.backtest-stock{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:10px}.backtest-stock input{width:auto;margin:0;accent-color:var(--accent)}
