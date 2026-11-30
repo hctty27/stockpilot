@@ -14,6 +14,7 @@ type SignalDimension struct {
 }
 type DecisionDashboard struct {
  Version string `json:"version"`
+ QuantFactors *QuantFactorResult `json:"quant_factors,omitempty"`
  Technical *TechnicalContext `json:"technical_context,omitempty"`
  Chips *ChipDistribution `json:"chip_distribution,omitempty"`
  Levels *ActionLevels `json:"action_levels,omitempty"`
@@ -59,7 +60,7 @@ func buildDecision(r Report)*DecisionDashboard{
  n:=len(r.Bars);if n<35{return nil}
  last:=r.Bars[n-1];if last.Close<=0{return nil}
  i:=r.Indicators
- d:=&DecisionDashboard{Version:"rules-v1",Date:last.Date,ShortTrend:trendLabel(i.MA5,i.MA10),MediumTrend:trendLabel(i.MA10,i.MA20),RangeLow:math.Inf(1),RangeHigh:math.Inf(-1),Risks:[]string{},Missing:[]string{}}
+ d:=&DecisionDashboard{Version:"rules-v1",Date:last.Date,QuantFactors:buildQuantFactors(r.Bars,r.Stock.Code,r.Source),ShortTrend:trendLabel(i.MA5,i.MA10),MediumTrend:trendLabel(i.MA10,i.MA20),RangeLow:math.Inf(1),RangeHigh:math.Inf(-1),Risks:[]string{},Missing:[]string{}}
  for _,b:=range r.Bars[n-20:]{d.RangeLow=math.Min(d.RangeLow,b.Low);d.RangeHigh=math.Max(d.RangeHigh,b.High)}
  for k:=n-14;k<n;k++{b:=r.Bars[k];prev:=r.Bars[k-1].Close;d.ATR14+=math.Max(b.High-b.Low,math.Max(math.Abs(b.High-prev),math.Abs(b.Low-prev)))}
  d.ATR14/=14;d.ATRPercent=100*d.ATR14/last.Close
