@@ -59,9 +59,10 @@ func TestBacktestPendingExitAtLimitDown(t *testing.T){
  inputs[0].Data.Adjusted[71]=inputs[0].Data.Raw[71]
  inputs[0].Data.Raw[72]=Bar{Date:inputs[0].Data.Raw[72].Date,Open:10,High:10.5,Low:9.5,Close:10,Volume:100000}
  inputs[0].Data.Adjusted[72]=inputs[0].Data.Raw[72]
+ inputs[0].Signals[71]="buy" // a fresh reversal must not re-enter on the pending sell fill session
  c.EndDate=inputs[0].Data.Raw[75].Date
  result,e:=simulateStrategyBacktest(c,inputs,cal);if e!=nil{t.Fatal(e)}
- if result.Metrics.SkippedLimitDown!=1||len(result.Trades)!=1||result.Trades[0].ExitDate!=inputs[0].Data.Raw[72].Date{t.Fatalf("pending exit was not preserved: %+v",result)}
+ if result.Metrics.SkippedLimitDown!=1||len(result.Trades)!=1||len(result.Orders)!=2||result.Metrics.OpenPositions!=0||result.Trades[0].ExitDate!=inputs[0].Data.Raw[72].Date{t.Fatalf("pending exit was not preserved: %+v",result)}
 }
 func TestBacktestConfigAndHistoricalStrategy(t *testing.T){
  c:=defaultBacktestConfig();c.Codes=[]string{"600000"}
