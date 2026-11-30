@@ -16,7 +16,10 @@ type tushareTable struct{
  Items [][]json.RawMessage `json:"items"`
 }
 func tushareRows(t tushareTable,required []string)([]map[string]json.RawMessage,error){
- if len(t.Items)==0||len(t.Items)>500{return nil,errors.New("Tushare 数据数量无效")}
+ return tushareRowsLimit(t,required,500)
+}
+func tushareRowsLimit(t tushareTable,required []string,maxRows int)([]map[string]json.RawMessage,error){
+ if maxRows<=0||len(t.Items)==0||len(t.Items)>maxRows{return nil,errors.New("Tushare 数据数量无效")}
  keys:=map[string]bool{}
  for _,k:=range t.Fields{if keys[k]{return nil,errors.New("Tushare 字段重复")};keys[k]=true}
  for _,k:=range required{if !keys[k]{return nil,errors.New("Tushare 必要字段缺失")}}
