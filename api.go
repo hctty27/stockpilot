@@ -83,8 +83,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(w, 404, "股票不存在")
 	case r.Method == "POST" && r.URL.Path == "/api/analyze":
-		if a.busy {
-			fail(w, 409, "已有任务运行中")
+		if a.busy || a.screeningBusy {
+			fail(w, 409, "已有分析或选股任务运行中")
 			return
 		}
 		var v struct {
