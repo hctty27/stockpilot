@@ -67,7 +67,7 @@ func fetchASharePage(ctx context.Context,page int)([]map[string]json.RawMessage,
  q:=url.Values{"pn":{strconv.Itoa(page)},"pz":{strconv.Itoa(allASharePageSize)},"po":{"0"},"fid":{"f12"},"fs":{allAShareFilter},"fltt":{"2"},"np":{"1"},"fields":{"f2,f3,f5,f6,f12,f13,f14,f18,f124"}}
  var response struct{Data *struct{Total int `json:"total"`;Diff json.RawMessage `json:"diff"`} `json:"data"`}
  endpoint:="https://push2.eastmoney.com/api/qt/clist/get?"+q.Encode()
- if e:=readJSONWithClient(ctx,client,"GET",endpoint,"",nil,&response);e!=nil{return nil,0,e}
+ if e:=readJSON(ctx,"GET",endpoint,"",nil,&response);e!=nil{return nil,0,e}
  if response.Data==nil||response.Data.Total<=0||response.Data.Total>8000{return nil,0,errors.New("全市场股票列表为空或数量异常")}
  rows,e:=decodeBoardRows(response.Data.Diff);if e!=nil{return nil,0,e}
  expected:=allASharePageSize;if remain:=response.Data.Total-(page-1)*allASharePageSize;remain<expected{expected=remain}
@@ -179,7 +179,7 @@ func fetchBoardDaily(ctx context.Context,code,day string)([]BoardDailyBar,error)
  q:=url.Values{"secid":{"90."+code},"klt":{"101"},"fqt":{"0"},"lmt":{"11"},"end":{strings.ReplaceAll(day,"-","")},"fields1":{"f1,f2,f3,f4,f5,f6"},"fields2":{"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"}}
  var response struct{Data *struct{Code string `json:"code"`;Klines []string `json:"klines"`} `json:"data"`}
  endpoint:="https://push2his.eastmoney.com/api/qt/stock/kline/get?"+q.Encode()
- if e:=readJSONWithClient(ctx,client,"GET",endpoint,"",nil,&response);e!=nil{return nil,e}
+ if e:=readJSON(ctx,"GET",endpoint,"",nil,&response);e!=nil{return nil,e}
  if response.Data==nil||(response.Data.Code!=""&&response.Data.Code!=code&&response.Data.Code!="90."+code){return nil,errors.New("行业板块日K代码不匹配")}
  bars,e:=parseBoardDaily(response.Data.Klines,day);if e!=nil{return nil,e}
  boardHistoryCache.Lock();if len(boardHistoryCache.values)>500{boardHistoryCache.values=map[string]struct{at time.Time;bars []BoardDailyBar}{}};boardHistoryCache.values[key]=struct{at time.Time;bars []BoardDailyBar}{time.Now(),append([]BoardDailyBar(nil),bars...)};boardHistoryCache.Unlock()
