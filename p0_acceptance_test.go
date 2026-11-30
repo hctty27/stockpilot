@@ -29,3 +29,37 @@ func TestChipFlatReplacementExact(t *testing.T){
  d[len(d)-1]=chipDay{last,11.37,11.37,11.37,100}
  c,e:=estimateChips(d);if e!=nil||math.Abs(c.AverageCost-11.37)>1e-10||c.ProfitPct!=0{t.Fatalf("%+v %v",c,e)}
 }
+
+func TestTechnicalIndicatorsMatchUpstreamGoldenSample(t *testing.T) {
+	bars := make([]Bar, 80)
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range bars {
+		close := 100 + float64(i)*0.17 + math.Sin(float64(i)*0.73)*2.1 + math.Cos(float64(i)*0.19)*0.8
+		bars[i] = Bar{
+			Date: start.AddDate(0, 0, i).Format("2006-01-02"),
+			Open: close, High: close, Low: close, Close: close, Volume: 1_000_000,
+		}
+	}
+
+	got := calc(bars)
+	checks := []struct {
+		name string
+		got float64
+		want float64
+	}{
+		{"price", got.Price, 114.70850599804753},
+		{"change", got.Change, 1.0147559284276575},
+		{"ma5", got.MA5, 112.34667293074524},
+		{"ma10", got.MA10, 112.89027802322053},
+		{"ma20", got.MA20, 112.24858450048353},
+		{"wilder_rsi14", got.RSI, 63.13808049126595},
+		{"macd_dif", got.DIF, 1.1153434229757124},
+		{"macd_dea", got.DEA, 1.1540359520122965},
+		{"macd_histogram", got.MACD, -0.07738505807316809},
+	}
+	for _, check := range checks {
+		if math.Abs(check.got-check.want) > 1e-9 {
+			t.Errorf("%s mismatch: got %.14f want %.14f", check.name, check.got, check.want)
+		}
+	}
+}
