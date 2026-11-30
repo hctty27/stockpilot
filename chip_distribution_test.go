@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"testing"
@@ -41,4 +42,40 @@ func TestParseChipDays(t *testing.T){
 	if d,e:=parseChipDays(rows);e!=nil||len(d)!=40||d[0].turnover!=10{t.Fatalf("parse: %v %v",d,e)}
 	rows[0]="2026-09-01,11,11,12,10,100,1000,1,0,0,-"
 	if _,e:=parseChipDays(rows);e==nil{t.Fatal("missing turnover accepted")}
+}
+
+
+func cyqFixture() (tushareTable,tushareTable) {
+ fields:=[]string{"ts_code","trade_date","price","percent"}
+ row:=func(price,percent string)[]json.RawMessage{return []json.RawMessage{json.RawMessage(`"600000.SH"`),json.RawMessage(`"20261130"`),json.RawMessage(price),json.RawMessage(percent)}}
+ chips:=tushareTable{Fields:fields,Items:[][]json.RawMessage{row("9","10"),row("10","40"),row("11","50")}}
+ daily:=tushareTable{Fields:[]string{"ts_code","trade_date","close"},Items:[][]json.RawMessage{{json.RawMessage(`"600000.SH"`),json.RawMessage(`"20261130"`),json.RawMessage("10")}}}
+ return chips,daily
+}
+
+func TestBuildTushareCYQMatchesUpstreamMetrics(t *testing.T) {
+ chips,daily:=cyqFixture()
+ got,err:=buildTushareChipDistribution(chips,daily,"600000",Bar{Date:"2026-11-30",Close:10})
+ if err!=nil{t.Fatal(err)}
+ if got.Method!="tushare-cyq-chips-v1"||got.Source!="Tushare cyq_chips"||got.Date!="2026-11-30"||got.Days!=1{t.Fatalf("bad source metadata: %+v",got)}
+ if math.Abs(got.AverageCost-10.4)>1e-9||math.Abs(got.ProfitPct-50)>1e-9{t.Fatalf("bad average/profit: %+v",got)}
+ if got.Low90!=9||got.High90!=11||got.Low70!=10||got.High70!=11{t.Fatalf("bad CYQ quantiles: %+v",got)}
+ if len(got.Bins)!=3||math.Abs(got.Bins[0].WeightPct-10)>1e-9{t.Fatalf("bad raw distribution: %+v",got.Bins)}
+ if got.SeedResidualPct!=0{t.Fatal("raw CYQ must not report an estimated seed residual")}
+}
+
+func TestBuildTushareCYQRejectsMismatchedPriceAndIdentity(t *testing.T) {
+ chips,daily:=cyqFixture()
+ if _,err:=buildTushareChipDistribution(chips,daily,"600000",Bar{Date:"2026-11-30",Close:10.1});err==nil{t.Fatal("accepted a different price basis")}
+ chips.Items[0][0]=json.RawMessage(`"000001.SZ"`)
+ if _,err:=buildTushareChipDistribution(chips,daily,"600000",Bar{Date:"2026-11-30",Close:10});err==nil{t.Fatal("accepted mismatched stock identity")}
+}
+
+func TestBuildTushareCYQRejectsInvalidRows(t *testing.T) {
+ chips,daily:=cyqFixture()
+ chips.Items[0][3]=json.RawMessage("-1")
+ if _,err:=buildTushareChipDistribution(chips,daily,"600000",Bar{Date:"2026-11-30",Close:10});err==nil{t.Fatal("accepted negative chip weight")}
+ chips,daily=cyqFixture()
+ chips.Items[0]=chips.Items[0][:3]
+ if _,err:=buildTushareChipDistribution(chips,daily,"600000",Bar{Date:"2026-11-30",Close:10});err==nil{t.Fatal("accepted malformed row")}
 }
