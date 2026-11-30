@@ -1,6 +1,16 @@
 package main
 
-import("context";"encoding/json";"errors";"strings";"sync/atomic";"testing";"time")
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
 
 func TestAgentAnswerValidation(t *testing.T){
  good:=`{"direction":"up","summary":"趋势观察","risk_level":""}`
@@ -38,4 +48,142 @@ func TestAgentRiskConflictAndBudget(t *testing.T){
  r:=decisionFixture();r.Decision=d
  got:=runAgentReview(ctx,r,AIConfig{},func(context.Context,AIConfig,agentTask)(agentAnswer,error){t.Fatal("request made without final budget");return agentAnswer{},nil})
  if !got.ForcedUncertain||got.Completed!=0{t.Fatalf("%+v",got)}
+}
+
+func TestCallReviewAgentWithTools(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Errorf("unexpected authorization header")
+		}
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		switch calls.Add(1) {
+		case 1:
+			if request["tool_choice"] != "required" {
+				t.Errorf("tool_choice=%v", request["tool_choice"])
+			}
+			tools, ok := request["tools"].([]any)
+			if !ok || len(tools) != 1 {
+				t.Errorf("unexpected tool registry: %#v", request["tools"])
+			} else {
+				definition := tools[0].(map[string]any)["function"].(map[string]any)
+				if definition["name"] != "read_role_evidence" {
+					t.Errorf("unexpected tool name: %v", definition["name"])
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[{"id":"call-1","type":"function","function":{"name":"read_role_evidence","arguments":"{}"}}]}}]}`))
+		case 2:
+			messages, ok := request["messages"].([]any)
+			if !ok || len(messages) < 4 {
+				t.Errorf("tool result missing from follow-up: %#v", request["messages"])
+			} else {
+				last := messages[len(messages)-1].(map[string]any)
+				if last["role"] != "tool" || last["name"] != "read_role_evidence" || last["tool_call_id"] != "call-1" {
+					t.Errorf("unexpected tool result message: %#v", last)
+				}
+				var evidence map[string]any
+				if err := json.Unmarshal([]byte(last["content"].(string)), &evidence); err != nil || evidence["source"] != "fixture" {
+					t.Errorf("unexpected tool evidence: %#v err=%v", evidence, err)
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"direction\":\"up\",\"summary\":\"只读证据支持观察\",\"risk_level\":\"\"}"}}]}`))
+		default:
+			t.Errorf("unexpected extra request")
+		}
+	}))
+	defer server.Close()
+
+	answer, err := callReviewAgentWithTools(context.Background(), AIConfig{
+		BaseURL: server.URL,
+		Model: "test-model",
+		APIKey: "test-key",
+		AgentMode: "multi_tools",
+	}, agentTask{
+		id: "technical",
+		name: "技术面 Agent",
+		instruction: "分析技术证据",
+		data: map[string]any{"source": "fixture", "close": 12.3},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 2 || answer.Direction != "up" || answer.Tool == nil || answer.Tool.Status != "read" || answer.Tool.ResultBytes == 0 {
+		t.Fatalf("unexpected tool result: calls=%d answer=%+v", calls.Load(), answer)
+	}
+}
+
+func TestCallReviewAgentWithToolsRejectsUnscopedCalls(t *testing.T) {
+	cases := []struct {
+		name string
+		arguments string
+	}{
+		{name: "other_tool", arguments: "{}"},
+		{name: "read_role_evidence", arguments: `{"stock":"600519"}`},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				body := map[string]any{"choices": []any{
+					map[string]any{
+						"finish_reason": "tool_calls",
+						"message": map[string]any{
+							"tool_calls": []any{
+								map[string]any{
+									"id": "call-1",
+									"type": "function",
+									"function": map[string]any{"name": testCase.name, "arguments": testCase.arguments},
+								},
+							},
+						},
+					},
+				}}
+				_ = json.NewEncoder(w).Encode(body)
+			}))
+			defer server.Close()
+
+			answer, err := callReviewAgentWithTools(context.Background(), AIConfig{
+				BaseURL: server.URL,
+				Model: "test-model",
+				APIKey: "test-key",
+			}, agentTask{id: "technical", name: "技术面 Agent", data: map[string]any{"source": "fixture"}})
+			if err == nil || answer.Tool == nil || answer.Tool.Status != "rejected" || calls.Load() != 1 {
+				t.Fatalf("unscoped tool call was not rejected: answer=%+v err=%v calls=%d", answer, err, calls.Load())
+			}
+		})
+	}
+}
+
+func TestAgentDecisionAuditRecordsGuardOverride(t *testing.T) {
+	trace := &AgentTrace{
+		ForcedUncertain: true,
+		GuardReasons: []string{"风险角色提示高风险"},
+		Stages: []AgentStage{
+			{ID: "technical", Status: "ok", Direction: "up"},
+			{ID: "fundamental", Status: "ok", Direction: "up"},
+			{ID: "risk", Status: "ok", Direction: "uncertain", RiskLevel: "high"},
+			{ID: "intel", Status: "failed"},
+		},
+	}
+	report := &ResearchReport{Forecast5D: "up", Summary: "模型原始看多"}
+	applyAgentGuard(report, trace)
+	if report.Forecast5D != "uncertain" || trace.DecisionAudit == nil {
+		t.Fatalf("guard was not audited: report=%+v trace=%+v", report, trace)
+	}
+	audit := trace.DecisionAudit
+	if audit.ModelForecast != "up" || audit.FinalForecast != "uncertain" || !audit.Overridden || audit.Status != "guarded" {
+		t.Fatalf("unexpected decision audit: %+v", audit)
+	}
+	if len(audit.UpRoles) != 2 || len(audit.Degraded) != 1 || audit.Degraded[0].Role != "intel" {
+		t.Fatalf("unexpected role attribution: %+v", audit)
+	}
 }
