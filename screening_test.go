@@ -128,7 +128,7 @@ func TestValidateScreeningSnapshotTime(t *testing.T) {
 func TestBuildScreeningCandidateExplainsFactorsAndRisks(t *testing.T) {
 	roc20, roc60, dd := 12.0, 22.0, -25.0
 	item := screeningTestCandidate("600000", 300000000)
-	item.LiquidityScore = screeningFloatPtr(90)
+	item.LiquidityScore = screeningTestFloatPtr(90)
 	item.ValueScore = screeningTestFloatPtr(75)
 	item.ActivityScore = screeningTestFloatPtr(80)
 	item.TurnoverPct = screeningTestFloatPtr(16)
