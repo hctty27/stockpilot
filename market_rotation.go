@@ -98,7 +98,7 @@ func aggregateAShareRows(rows []map[string]json.RawMessage,day string,now time.T
   seen[code]=true
   amount:=quoteNumber(row["f6"]);price,pre:=quoteNumber(row["f2"]),quoteNumber(row["f18"]);volume:=quoteNumber(row["f5"])
   if amount==nil{
-   if price==nil&&(volume==nil||*volume==0){s.NoTrade++;continue}
+   if (price==nil||!positiveFinite(*price))&&(volume==nil||*volume==0){s.NoTrade++;continue}
    return nil,errors.New("有行情但成交额字段缺失")
   }
   if !validSignal(amount)||*amount<0{return nil,errors.New("全市场成交额字段无效")}
