@@ -830,6 +830,10 @@ func (a *App) runScreening(run ScreeningRun) {
 	}
 	wg.Wait()
 	close(results)
+	if ctx.Err() != nil {
+		failRun(errors.New("选股任务超时，未完成全部候选日线评分"))
+		return
+	}
 
 	evaluated := make([]ScreeningCandidate, 0, len(eligible))
 	for result := range results {
