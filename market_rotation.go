@@ -126,7 +126,7 @@ func aggregateAShareRows(rows []map[string]json.RawMessage,day string,now time.T
  }
  return s,nil
 }
-func fetchAllMarketStats(parent context.Context,day string,now time.Time)(*AllMarketStats,error){
+func fetchEastmoneyMarketStats(parent context.Context,day string,now time.Time)(*AllMarketStats,error){
  ctx,cancel:=context.WithTimeout(parent,38*time.Second);defer cancel()
  first,total,e:=fetchASharePage(ctx,1);if e!=nil{return nil,e}
  pages:=(total+allASharePageSize-1)/allASharePageSize
