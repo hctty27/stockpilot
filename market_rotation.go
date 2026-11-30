@@ -198,7 +198,7 @@ func fetchIndustryRotation(parent context.Context,day string)(*IndustryRotation,
  catalog,e:=fetchIndustryCatalog(ctx);if e!=nil{return nil,e}
  jobs:=make(chan BoardPulse,len(catalog));results:=make(chan struct{code string;bars []BoardDailyBar;err error},len(catalog))
  for _,b:=range catalog{jobs<-b};close(jobs)
- workers:=8;if len(catalog)<workers{workers=len(catalog)}
+ workers:=4;if len(catalog)<workers{workers=len(catalog)}
  var wg sync.WaitGroup
  for i:=0;i<workers;i++{wg.Add(1);go func(){defer wg.Done();for b:=range jobs{attempt,stop:=context.WithTimeout(ctx,7*time.Second);bars,err:=fetchBoardDaily(attempt,b.Code,day);stop();results<-struct{code string;bars []BoardDailyBar;err error}{b.Code,bars,err}}}()}
  wg.Wait();close(results)
