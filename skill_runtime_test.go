@@ -105,23 +105,23 @@ func TestParseSkillAgentOpinionStrictValidation(t *testing.T) {
 
 func TestSynthesizeSkillOpinionsConsensusAndConflict(t *testing.T) {
 	aligned := synthesizeSkillOpinions([]SkillOpinion{
-		{SkillID: "a", Signal: "strong_buy", Confidence: .8, Summary: "a"},
-		{SkillID: "b", Signal: "buy", Confidence: .9, Summary: "b"},
-		{SkillID: "c", Signal: "hold", Confidence: .4, Summary: "c"},
+		{SkillID: "skill_a", Signal: "strong_buy", Confidence: .8, Summary: "a"},
+		{SkillID: "skill_b", Signal: "buy", Confidence: .9, Summary: "b"},
+		{SkillID: "skill_c", Signal: "hold", Confidence: .4, Summary: "c"},
 	}, 3, 0)
 	if aligned.Status != "ready" || aligned.FinalSignal != "buy" || aligned.ConsensusLevel != "high" || aligned.ValidCount != 3 {
 		t.Fatalf("unexpected aligned synthesis: %+v", aligned)
 	}
 	conflict := synthesizeSkillOpinions([]SkillOpinion{
-		{SkillID: "a", Signal: "strong_buy", Confidence: .8, Summary: "a"},
-		{SkillID: "b", Signal: "buy", Confidence: .7, Summary: "b"},
-		{SkillID: "c", Signal: "strong_sell", Confidence: .9, Summary: "c"},
+		{SkillID: "skill_a", Signal: "strong_buy", Confidence: .8, Summary: "a"},
+		{SkillID: "skill_b", Signal: "buy", Confidence: .7, Summary: "b"},
+		{SkillID: "skill_c", Signal: "strong_sell", Confidence: .9, Summary: "c"},
 	}, 3, 0)
 	if conflict.Status != "conflict" || conflict.FinalSignal != "hold" || conflict.ConflictSeverity != "high" || conflict.ConsensusLevel != "low" {
 		t.Fatalf("high conflict was not isolated: %+v", conflict)
 	}
 	insufficient := synthesizeSkillOpinions([]SkillOpinion{
-		{SkillID: "a", Signal: "buy", Confidence: 0, Summary: "a"},
+		{SkillID: "skill_a", Signal: "buy", Confidence: 0, Summary: "a"},
 	}, 2, 1)
 	if insufficient.Status != "insufficient" || insufficient.FinalSignal != "hold" || insufficient.Confidence != 0 {
 		t.Fatalf("insufficient evidence was not fail-closed: %+v", insufficient)
