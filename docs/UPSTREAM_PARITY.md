@@ -62,3 +62,7 @@ StockPilot **不是上游的等价 Go 移植版**。它是以 A 股、单进程�
 - 上游 Tushare CYQ 算法：https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/data_provider/tushare_fetcher.py
 - Tushare 每日筹码分布功能说明：https://tushare.pro/document/1?doc_id=291
 - Tushare 特色数据权限与积分说明：https://tushare.pro/document/1?doc_id=290（筹码分布属于特色数据，需核对账户实际权限）
+
+## P1.5 第一阶段
+
+可选单模型多角色编排：五个并行分域分析及原有综合报告，角色结构化输出、失败降级、方向分歧与风险限制，持久化简要 trace。不是上游的工具调用 Agent、多轮协商、skill 路由、跨模型 Provider 或独立可信共识；尚需实际 AI 服务联调和质量评估。
