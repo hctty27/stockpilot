@@ -34,6 +34,9 @@ func TestBacktestFeesAndLotSizing(t *testing.T){
  if got:=maxAffordableShares(c,Stock{Code:"600000"},10000,10000,10);got!=1000{t.Fatalf("expected 1000 shares, got %d",got)}
  if got:=maxAffordableShares(c,Stock{Code:"688001"},1500,1500,10);got!=0{t.Fatalf("STAR minimum 200 shares must reject 150 shares, got %d",got)}
  if got:=maxAffordableShares(c,Stock{Code:"688001"},2500,2500,10);got!=250{t.Fatalf("STAR market should allow 200-share minimum and 1-share increments, got %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"600000"},1e9,1e9,10);got!=1000000{t.Fatalf("main board market order cap mismatch: %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"300001"},1e9,1e9,10);got!=150000{t.Fatalf("ChiNext market order cap mismatch: %d",got)}
+ if got:=maxAffordableShares(c,Stock{Code:"688001"},1e9,1e9,10);got!=50000{t.Fatalf("STAR market order cap mismatch: %d",got)}
 }
 func TestBacktestLimitLocksAndBoardRules(t *testing.T){
  raw:=make([]Bar,7);for i:=range raw{raw[i]=Bar{Date:time.Date(2026,1,5+i,0,0,0,0,time.UTC).Format("2006-01-02"),Open:10,High:10.5,Low:9.5,Close:10,Volume:100}}
