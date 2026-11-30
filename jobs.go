@@ -116,7 +116,7 @@ func (a *App) schedule() {
 		}
 		a.mu.Lock()
 		cfg:=a.runtimeLocked()
-		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy,len(a.state.Stocks)) {
+		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy||a.screeningBusy,len(a.state.Stocks)) {
 			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()
