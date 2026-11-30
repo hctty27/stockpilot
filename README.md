@@ -132,7 +132,7 @@ AI 设置页提供 `single`、`multi`、`multi_tools` 三种模式。模式保�
 
 - 内置五个 YAML Skill：`bull_trend`、`turtle_donchian`、`bollinger_squeeze`、`rsi_mean_reversion`、`vcp_breakout`。字段包括唯一 ID、版本、分类、别名、适配市场状态、必需证据、路由优先级和自然语言策略说明。
 - Skill Registry 在每次多 Agent 分析时加载内置定义，并可选加载 `AGENT_SKILL_DIR` 指定目录中的 `.yaml` / `.yml`。自定义 ID 可覆盖内置定义；未知字段、重复自定义 ID、非法分类/证据字段、超限文件会被拒绝或隔离，不阻断内置 Skill。
-- Skill Router 根据量化市场状态选择匹配 Skill，再按优先级补足默认路由集合；当前每次最多 4 个，默认并发 3。可用 `AGENT_SKILL_MAX`（1–4）、`AGENT_SKILL_CONCURRENCY`（1–4）、`AGENT_SKILL_AGENT_TIMEOUT_S`（5–20 秒）调整。
+- Skill Router 根据量化市场状态选择匹配 Skill，再按优先级补足默认路由集合；当前每次最多 4 个，默认并发 3。 当前 YAML 是 StockPilot 的受限契约，并非上游 Skill bundle 可直接复制使用的格式；上游 core rules / tools 字段需显式转换。可用 `AGENT_SKILL_MAX`（1–4）、`AGENT_SKILL_CONCURRENCY`（1–4）、`AGENT_SKILL_AGENT_TIMEOUT_S`（5–20 秒）调整。
 - Skill 只获得其 `required_evidence` 声明需要的只读证据片段。缺少日线、技术上下文、量化因子、市场/财务/新闻/公告或风险信息时，不调用该 Skill，并在报告中显示缺失原因。
 - Skill 输出必须符合严格 JSON 契约：`strong_buy/buy/hold/sell/strong_sell`、有限 `[0,1]` 置信度、摘要、证据和风险数组。非法信号、置信度、额外字段、截断和重复观点不会进入有效证据集合。
 - Aggregator 只对有效观点做确定性置信度加权合成，输出支持/异议、共识等级和冲突等级。出现多空冲突时最终 Skill 方向退回 `hold`；高强度冲突会触发多 Agent 五日方向 `uncertain` 风控拦截。所有 Skill 分数和共识均不是上涨概率。
