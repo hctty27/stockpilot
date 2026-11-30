@@ -213,6 +213,10 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
   "佣金按用户设置的综合佣金率及最低佣金模拟，默认不另行叠加经手费和证管费，避免与包含规费的券商佣金重复计费；过户费、卖出印花税单列",
   "未模拟分红现金到账、送转股数量变化、配股、退市强制处置、集合竞价队列和盘口深度；成交量只用于排除无成交日，不代表订单可全部成交",
   "策略为当前strategy-rules-v1确定性规则的历史逐日重算，不是AI Agent历史预测；未使用当前AI报告或未来财务/新闻信息",
+  "Sharpe 使用日收益率样本标准差、252交易日年化，风险无风险利率按0处理；等权基准为所选自选股区间首日开盘买入持有至末日收盘的等权平均，不是市场指数且不扣基准费用",
+  "回测结束时未平仓持仓按最后有效收盘价盯市，不强制平仓；胜率与Profit Factor仅基于已平仓交易",
+  "Chandelier ATR追踪防线破位作为日线策略信号在下一有效日线开盘执行；静态ATR止损/2R止盈未作为盘中委托模拟，日线OHLC无法还原盘中触发顺序与真实成交价",
+  "本回测是确定性规则组合的资金曲线撮合模拟；上游BacktestEngine主要评估历史AI报告建议与后续行情，不是同一种策略撮合模型，两者收益和胜率不可直接横向比较",
  }}
  if len(inputs)==0{return nil,errors.New("没有可回测的股票行情")}
  for _,in:=range inputs{if e:=validateBacktestMarketData(in.Data);e!=nil{return nil,fmt.Errorf("%s：%w",in.Stock.Code,e)};if signalKey=="combined"&&len(in.Signals)!=len(in.Data.Adjusted){return nil,errors.New("综合策略信号与日线长度不一致")};if signalKey!="combined"&&(in.StrategySignals==nil||len(in.StrategySignals[signalKey])!=len(in.Data.Adjusted)){return nil,errors.New("单策略信号与日线长度不一致")};result.DataSources[in.Stock.Code]=in.Data.Source}

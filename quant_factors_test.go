@@ -120,3 +120,61 @@ func TestQuantFactorsSortsBarsAndIntegratesIntoDecision(t *testing.T) {
 	if d==nil||d.QuantFactors==nil||!d.QuantFactors.SufficientData||d.QuantFactors.DataDate!=d.Date||d.QuantFactors.DataSource!=r.Source { t.Fatalf("quant factors not attached to decision snapshot: %+v",d) }
 	if d.Version!="rules-v1"||d.Coverage!=31 { t.Fatalf("quant engine must not alter legacy decision version or coverage: %+v",d) }
 }
+
+func TestQuantFactorsFullUpstreamGoldenSample(t *testing.T) {
+	closes := make([]float64, 80)
+	volumes := make([]float64, 80)
+	for i := range closes {
+		closes[i] = 100 + float64(i)*0.17 + math.Sin(float64(i)*0.73)*2.1 + math.Cos(float64(i)*0.19)*0.8
+		volumes[i] = 1_000_000 + float64(i%7)*120_000
+	}
+	q := buildQuantFactors(quantFixture(closes, volumes, 0.012), "600519", "golden")
+	if q.ATRTrailingStopLong == nil || q.HV20AnnualizedPct == nil || q.VCPContractionRatio == nil ||
+		q.ADX14 == nil || q.PlusDI14 == nil || q.MinusDI14 == nil || q.VWAP20 == nil ||
+		q.VWAPBiasPct == nil || q.MFI14 == nil || q.ROC5Pct == nil || q.ROC20Pct == nil ||
+		q.ROC60Pct == nil || q.MaxDrawdown60Pct == nil || q.DistFromHigh60Pct == nil || q.Sharpe60 == nil {
+		t.Fatalf("golden sample unexpectedly lacks a full-window factor: %+v", q)
+	}
+
+	checks := []struct {
+		name string
+		got float64
+		want float64
+	}{
+		{"boll_mid", q.BollMid, 112.24858450048353},
+		{"boll_upper", q.BollUpper, 115.21750968728378},
+		{"boll_lower", q.BollLower, 109.27965931368328},
+		{"boll_pct_b", q.BollPctB, 0.9142781213384448},
+		{"atr14", q.ATR14, 3.6649097759015596},
+		{"atr_trailing_stop", *q.ATRTrailingStopLong, 108.73316875879951},
+		{"hv20_annualized_pct", *q.HV20AnnualizedPct, 15.946658216313573},
+		{"vcp_contraction_ratio", *q.VCPContractionRatio, 0.6354954455602978},
+		{"kdj_k", q.KDJK, 58.52090377784472},
+		{"kdj_d", q.KDJD, 51.43741936944235},
+		{"kdj_j", q.KDJJ, 72.68787259464946},
+		{"adx14", *q.ADX14, 20.440961713344443},
+		{"plus_di14", *q.PlusDI14, 16.72864980022038},
+		{"minus_di14", *q.MinusDI14, 9.037955919538305},
+		{"obv", q.OBV, 10920000},
+		{"obv_ma20", q.OBVMA20, 8900000},
+		{"vwap20", *q.VWAP20, 112.010755542648},
+		{"vwap_bias_pct", *q.VWAPBiasPct, 2.4084744740181296},
+		{"mfi14", *q.MFI14, 46.465180789902575},
+		{"roc5_pct", *q.ROC5Pct, 2.938865906616561},
+		{"roc20_pct", *q.ROC20Pct, 5.6838309130212705},
+		{"roc60_pct", *q.ROC60Pct, 9.725154956759763},
+		{"max_drawdown60_pct", *q.MaxDrawdown60Pct, -3.6283597035481785},
+		{"distance_from_high60_pct", *q.DistFromHigh60Pct, -1.1857707509881465},
+		{"sharpe60", *q.Sharpe60, 2.5534056659387727},
+	}
+	for _, check := range checks {
+		if math.Abs(check.got-check.want) > 1e-8 {
+			t.Errorf("%s mismatch: got %.12f want %.12f", check.name, check.got, check.want)
+		}
+	}
+	if !q.BollSqueeze || q.ADXRegime != "emerging_trend" || q.ADXDirection != "bullish" ||
+		q.DonchianSignal != "inside" || q.KDJStatus != "neutral" || q.MFIStatus != "neutral" ||
+		q.OBVTrend != "rising" || q.QuantCompositeScore != 79 || q.QuantRegime != "volatility_squeeze" {
+		t.Fatalf("upstream factor classifications differ: %+v", q)
+	}
+}

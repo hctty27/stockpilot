@@ -109,3 +109,77 @@ func TestBacktestSignalReplayDoesNotReadFutureBars(t *testing.T){
  second:=buildBacktestStrategySignals(Stock{Code:"600000",Name:"测试"},data,cutoff,cal)
  for key,a:=range first{for i:=0;i<=75;i++{if a[i]!=second[key][i]{t.Fatalf("%s signal at %d changed after future bars modified",key,i)}};for i:=76;i<len(a);i++{if second[key][i]!=""{t.Fatalf("%s generated signal after cutoff",key)}}}
 }
+
+func TestBacktestSlippageIsAppliedToBothSidesAndIncludedInPnL(t *testing.T) {
+	c, inputs, cal := backtestFixture(t)
+	c.SlippageRate = 0.01
+
+	result, err := simulateStrategyBacktest(c, inputs, cal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Orders) != 2 || len(result.Trades) != 1 {
+		t.Fatalf("unexpected execution output: %+v", result.Metrics)
+	}
+	buy, sell, trade := result.Orders[0], result.Orders[1], result.Trades[0]
+	if buy.ReferencePrice != 10 || buy.Price != 10.1 || buy.SlippageCost != 990 {
+		t.Fatalf("buy slippage mismatch: %+v", buy)
+	}
+	if sell.ReferencePrice != 11 || sell.Price != 10.89 || sell.SlippageCost != 1089 {
+		t.Fatalf("sell slippage mismatch: %+v", sell)
+	}
+	if trade.SlippageCost != 2079 || trade.EntryPrice != 10.1 || trade.ExitPrice != 10.89 ||
+		trade.PnL != 7821 || result.Metrics.FinalEquity != 107821 {
+		t.Fatalf("slippage not reflected in trade/equity: trade=%+v metrics=%+v", trade, result.Metrics)
+	}
+}
+
+func TestBacktestUsesRawBarsForLimitLocksAndAdjustedBarsForFills(t *testing.T) {
+	c, inputs, cal := backtestFixture(t)
+	raw := inputs[0].Data.Raw
+	adjusted := inputs[0].Data.Adjusted
+
+	raw[71] = Bar{Date: raw[71].Date, Open: 9, High: 9, Low: 9, Close: 9, Volume: 100000}
+	// A corporate-action adjustment can move the adjusted scale across sessions.
+	// On the raw series this is locked limit-down; on the adjusted scale it is not.
+	adjusted[71] = Bar{Date: adjusted[71].Date, Open: 9.9, High: 9.9, Low: 9.9, Close: 9.9, Volume: 100000}
+	raw[72] = Bar{Date: raw[72].Date, Open: 10, High: 10.5, Low: 9.5, Close: 10, Volume: 100000}
+	adjusted[72] = Bar{Date: adjusted[72].Date, Open: 11, High: 11.55, Low: 10.45, Close: 11, Volume: 100000}
+	inputs[0].Data.Raw = raw
+	inputs[0].Data.Adjusted = adjusted
+	c.EndDate = raw[75].Date
+
+	if !priceLimitLocked(inputs[0].Stock, raw, 71, "sell", raw[71].Date) {
+		t.Fatal("raw price-limit lock was not detected")
+	}
+	if priceLimitLocked(inputs[0].Stock, adjusted, 71, "sell", adjusted[71].Date) {
+		t.Fatal("adjusted prices must not be used to infer exchange price limits")
+	}
+
+	result, err := simulateStrategyBacktest(c, inputs, cal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Metrics.SkippedLimitDown != 1 || len(result.Trades) != 1 ||
+		result.Trades[0].ExitDate != raw[72].Date || result.Trades[0].ExitPrice != 11 ||
+		result.Orders[1].ReferencePrice != 11 {
+		t.Fatalf("raw/adjusted price basis was mixed: metrics=%+v trades=%+v orders=%+v",
+			result.Metrics, result.Trades, result.Orders)
+	}
+}
+
+func TestBacktestMarksOpenPositionsAtEndWithoutForcedLiquidation(t *testing.T) {
+	c, inputs, cal := backtestFixture(t)
+	inputs[0].Signals[70] = ""
+	c.EndDate = inputs[0].Data.Raw[75].Date
+
+	result, err := simulateStrategyBacktest(c, inputs, cal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Metrics.OpenPositions != 1 || result.Metrics.ClosedTrades != 0 ||
+		len(result.OpenPositions) != 1 || len(result.Trades) != 0 ||
+		result.OpenPositions[0].MarkPrice != 10 || result.Metrics.FinalEquity != 100000 {
+		t.Fatalf("end-of-window open position was not marked consistently: %+v", result)
+	}
+}
