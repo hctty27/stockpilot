@@ -1,3 +1,4 @@
 Explicit GHCR publish request
-Source: b618eeae04298225450da7ad8d7061ebb0344bc8
-Reason: retry after fixing YAML conditional syntax
+Source: 539e7106182ee0aad1fbf31d3b61029f9b5bea55
+Reason: publish P1.3 quantitative factor engine after PR #17 merge
+Requested: 2026-11-30
