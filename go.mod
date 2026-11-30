@@ -2,7 +2,10 @@ module stockpilot
 
 go 1.26.0
 
-require modernc.org/sqlite v1.61.0
+require (
+	gopkg.in/yaml.v3 v3.0.1
+	modernc.org/sqlite v1.61.0
+)
 
 require (
 	github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50 // indirect

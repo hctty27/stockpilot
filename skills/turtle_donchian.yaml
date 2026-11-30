@@ -1,0 +1,18 @@
+name: turtle_donchian
+version: "1.0.0"
+display_name: 唐奇安趋势
+description: 评估前序唐奇安通道突破、趋势确认和追踪止损风险。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 20
+market_regimes: [trending_up, trending_down]
+required_evidence: [daily_bars, quant_factors, technical, risk]
+aliases: [海龟交易, 唐奇安通道]
+instructions: |
+  评估基于前序交易日计算的唐奇安通道突破，不得把当日最高价混入前序通道。
+  检查 20 日上轨/下轨突破、ADX 趋势方向、OBV、成交量和 ATR 追踪防线。
+  只有突破方向与趋势、量能确认一致时才给出方向性观点。
+  明确假突破、跳空、涨跌停和 T+1 限制，不生成委托价。

@@ -1,0 +1,19 @@
+name: bull_trend
+version: "1.0.0"
+display_name: 多头趋势
+description: 评估均线多头排列、趋势强度与量能确认是否支持顺势研究。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 10
+market_regimes: [trending_up]
+required_evidence: [daily_bars, technical, quant_factors, risk]
+aliases: [多头排列, 趋势跟随]
+instructions: |
+  评估中短期趋势是否形成一致的多头结构。
+  检查 MA5、MA10、MA20 的相对关系、MA20 方向、收盘价相对均线的位置、
+  ROC20/ROC60、ADX 方向、成交量确认和追高风险。
+  只有趋势、量能与风险条件同时支持时才给出 buy；趋势破坏且证据明确时才给出 sell。
+  不把单一均线金叉当成充分条件，不追逐明显高乖离走势。

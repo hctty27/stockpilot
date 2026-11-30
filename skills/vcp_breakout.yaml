@@ -1,0 +1,18 @@
+name: vcp_breakout
+version: "1.0.0"
+display_name: VCP 波动收敛
+description: 评估波动收敛、靠近阶段高点和放量枢轴突破。
+category: pattern
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 50
+market_regimes: [trending_up, volatility_squeeze]
+required_evidence: [daily_bars, quant_factors, technical, market_context]
+aliases: [VCP, 波动收敛突破]
+instructions: |
+  评估波动收敛比例、ATR/HV、距离 60 日高点、ROC60、均线结构和突破量能。
+  只有收敛后出现可验证的向上枢轴突破时才给出 buy。
+  波动收敛但未突破时保持 hold；明显远离高点或波动重新扩张时说明风险。
+  不把 VCP 标签当作确定性上涨预测。

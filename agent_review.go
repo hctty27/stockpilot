@@ -31,6 +31,9 @@ type AgentDecisionAudit struct {
  DownRoles []string `json:"down_roles"`
  UncertainRoles []string `json:"uncertain_roles"`
  Degraded []AgentDegradedStage `json:"degraded"`
+ SkillSignal string `json:"skill_signal,omitempty"`
+ SkillConsensus string `json:"skill_consensus,omitempty"`
+ SkillConflictSeverity string `json:"skill_conflict_severity,omitempty"`
 }
 
 type AgentStage struct {
@@ -52,6 +55,7 @@ type AgentTrace struct {
  ForcedUncertain bool `json:"forced_uncertain"`
  GuardReasons []string `json:"guard_reasons"`
  DecisionAudit *AgentDecisionAudit `json:"decision_audit,omitempty"`
+ SkillRuntime *SkillRuntimeTrace `json:"skill_runtime,omitempty"`
 }
 type agentTask struct{
  id,name,instruction string
@@ -236,10 +240,16 @@ func callReviewAgentWithTools(ctx context.Context,cfg AIConfig,t agentTask)(agen
 }
 
 func runAgentReview(parent context.Context,r Report,cfg AIConfig,call reviewCaller)*AgentTrace{
+ return runAgentReviewWithSkills(parent,r,cfg,call,nil)
+}
+
+func runAgentReviewWithSkills(parent context.Context,r Report,cfg AIConfig,call reviewCaller,skillCall skillCaller)*AgentTrace{
  tasks:=agentTasks(r)
- trace:=&AgentTrace{Version:"multi-agent-v2",Mode:effectiveAgentMode(cfg.AgentMode),Model:cfg.Model,Stages:make([]AgentStage,len(tasks)),GuardReasons:[]string{}}
- for i,t:=range tasks{trace.Stages[i]=AgentStage{ID:t.id,Name:t.name,Status:"skipped"};if t.data==nil{trace.Stages[i].Status="missing"}}
+ version:="multi-agent-v2"
  budget:=35*time.Second
+ if skillCall!=nil {version="multi-agent-v3";budget=55*time.Second}
+ trace:=&AgentTrace{Version:version,Mode:effectiveAgentMode(cfg.AgentMode),Model:cfg.Model,Stages:make([]AgentStage,len(tasks)),GuardReasons:[]string{}}
+ for i,t:=range tasks{trace.Stages[i]=AgentStage{ID:t.id,Name:t.name,Status:"skipped"};if t.data==nil{trace.Stages[i].Status="missing"}}
  if deadline,ok:=parent.Deadline();ok{if left:=time.Until(deadline)-50*time.Second;left<budget{budget=left}}
  if budget>=5*time.Second&&parent.Err()==nil{
   ctx,cancel:=context.WithTimeout(parent,budget);defer cancel()
@@ -256,6 +266,7 @@ func runAgentReview(parent context.Context,r Report,cfg AIConfig,call reviewCall
    stage.Status="ok";stage.Direction=answer.Direction;stage.Summary=answer.Summary;stage.RiskLevel=answer.RiskLevel
   }}()}
   wg.Wait()
+  if skillCall!=nil && ctx.Err()==nil {trace.SkillRuntime=runSkillReview(ctx,r,cfg,skillCall)}
  }
  finalizeAgentTrace(trace,r.Decision)
  return trace
@@ -275,6 +286,7 @@ func finalizeAgentTrace(t *AgentTrace,d *DecisionDashboard){
  if up<2&&down<2{t.GuardReasons=append(t.GuardReasons,"同向有效角色不足两个")}
  if d==nil||d.Strategies==nil||d.Strategies.Status!="ready"{t.GuardReasons=append(t.GuardReasons,"规则策略未形成无冲突的有效观察")}
  if d!=nil&&d.Strategies!=nil&&((d.Strategies.FinalSignal=="buy"&&down>=2)||(d.Strategies.FinalSignal=="sell"&&up>=2)){t.GuardReasons=append(t.GuardReasons,"模型方向与规则策略方向冲突")}
+ if t.SkillRuntime!=nil&&t.SkillRuntime.Synthesis!=nil&&t.SkillRuntime.Synthesis.ConflictSeverity=="high"{t.GuardReasons=append(t.GuardReasons,"Skill 策略观点出现高强度多空冲突")}
  t.ForcedUncertain=len(t.GuardReasons)>0
 }
 func applyAgentGuard(r *ResearchReport,t *AgentTrace){
@@ -287,6 +299,7 @@ func applyAgentGuard(r *ResearchReport,t *AgentTrace){
 		UncertainRoles:[]string{},
 		Degraded:[]AgentDegradedStage{},
 	}
+	if t.SkillRuntime!=nil&&t.SkillRuntime.Synthesis!=nil{audit.SkillSignal=t.SkillRuntime.Synthesis.FinalSignal;audit.SkillConsensus=t.SkillRuntime.Synthesis.ConsensusLevel;audit.SkillConflictSeverity=t.SkillRuntime.Synthesis.ConflictSeverity}
 	for _,stage:=range t.Stages{
 		if stage.Status!="ok"{
 			audit.Degraded=append(audit.Degraded,AgentDegradedStage{Role:stage.ID,Status:stage.Status})
