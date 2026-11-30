@@ -101,7 +101,7 @@ $('screeningForm').onsubmit=async e=>{
   await api('screening/run','POST',{candidate_limit:candidateLimit,min_amount_cny:minAmount});
   $('screeningMessage').textContent='选股任务已提交，正在获取全市场快照。';await refreshScreening()
  }catch(err){$('screeningMessage').textContent=err.message}
- finally{run.disabled=false}
+ finally{run.disabled=!!screeningData?.busy}
 };
 $('screeningPromote').onclick=async()=>{
  const run=currentScreeningRun(),codes=[...screeningSelectedCodes];
