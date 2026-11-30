@@ -27,6 +27,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path=="/api/ledger"||strings.HasPrefix(r.URL.Path,"/api/ledger/"){a.ledgerAPI(w,r);return}
 	if r.URL.Path=="/api/monitor"||r.URL.Path=="/api/monitor/review"{a.monitorAPI(w,r);return}
 	if r.URL.Path=="/api/evaluation"||r.URL.Path=="/api/evaluation/run"{a.evaluationAPI(w,r);return}
+	if r.URL.Path=="/api/backtest"||r.URL.Path=="/api/backtest/run"{a.backtestAPI(w,r);return}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {

@@ -77,10 +77,12 @@ func (a *App) run(jobs []Report) {
 			if r.Decision!=nil {
 				if chipErr!=nil {r.Warning=appendWarning(r.Warning,"筹码数据不可用："+chipErr.Error())} else {r.Decision.Chips=chips;if chips!=nil&&chips.Warning!=""{r.Warning=appendWarning(r.Warning,chips.Warning)}}
 				r.Decision.Checklist=buildTradingChecklist(r,r.Decision)
+				r.Decision.Strategies=buildStrategySnapshot(r,r.Decision,shanghaiNow(),a.calendar)
 			}
 			r.Model=cfg.Model
+			if multiAgentEnabled()&&r.Decision!=nil&&cfg.validate()==nil {r.Decision.Agents=runAgentReview(ctx,r,cfg,callReviewAgent)}
 			r.Analysis,e=analyze(ctx,r,cfg)
-			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{if r.Bars[len(r.Bars)-1].Date<expectedCompletedDay(shanghaiNow(),a.calendar){r.Research.Forecast5D="uncertain";r.Research.Limitations=appendWarning(r.Research.Limitations,"最新日线过旧，方向假设已标记为不确定")};r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
+			if e==nil { r.Research=parseResearch(r.Analysis);if r.Decision!=nil&&r.Decision.Agents!=nil{if r.Research==nil{r.Analysis="";e=errors.New("多Agent综合模型未返回有效结构化报告")}else{applyAgentGuard(r.Research,r.Decision.Agents)}};if r.Research!=nil{if r.Bars[len(r.Bars)-1].Date<expectedCompletedDay(shanghaiNow(),a.calendar){r.Research.Forecast5D="uncertain";r.Research.Limitations=appendWarning(r.Research.Limitations,"最新日线过旧，方向假设已标记为不确定")};r.Analysis=r.Research.text()}else if e==nil{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
 		}
 		cancel()
 		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done";completed:=time.Now();r.CompletedAt=&completed}
