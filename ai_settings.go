@@ -115,7 +115,7 @@ func (a *App) aiSettings(w http.ResponseWriter,r *http.Request){
 		if e:=a.save();e!=nil {a.state.AI=old;fail(w,500,"配置保存失败");return}
 		write(w,200,aiPublic(c))
 	case r.Method=="POST" && r.URL.Path=="/api/settings/ai/test":
-		a.mu.Lock();c:=a.aiConfigLocked();busy:=a.busy;a.mu.Unlock()
+		a.mu.Lock();c:=a.aiConfigLocked();busy:=a.busy||a.screeningBusy;a.mu.Unlock()
 		if busy {fail(w,409,"分析执行期间请勿测试 AI");return}
 		ctx,cancel:=context.WithTimeout(r.Context(),20*time.Second);defer cancel()
 		if e:=testAI(ctx,c);e!=nil {fail(w,502,e.Error());return}
