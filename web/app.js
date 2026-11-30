@@ -23,13 +23,15 @@ function drawChart(all){
  svg.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');info(bars.length-1)};
 }
 
-let screeningData=null,screeningRefreshBusy=false;
+let screeningData=null,screeningRefreshBusy=false,screeningViewedRun=null,screeningSelectedCodes=new Set();
+function currentScreeningRun(){return screeningViewedRun||screeningData?.latest||null}
 function screeningMoney(v){if(!Number.isFinite(Number(v)))return '—';const n=Number(v);return n>=100000000?(n/100000000).toFixed(2)+' 亿':n>=1000000?(n/1000000).toFixed(1)+' 百万':Math.round(n).toLocaleString('zh-CN')}
 function renderScreening(data){
  $('screeningRun').disabled=!!data.busy;
  const status=$('screeningStatus'),results=$('screeningResults'),history=$('screeningHistory');
  status.replaceChildren();results.replaceChildren();history.replaceChildren();
- const run=data.latest;
+ const run=screeningViewedRun||data.latest;
+ $('screeningLatest').hidden=!screeningViewedRun;
  if(!run){status.append(el('p','尚无选股记录。设置成交额门槛后，可以开始第一次全市场选股。','muted'))}
  else{
   const labels={queued:'排队中',running:'进行中',completed:'已完成',failed:'失败',interrupted:'服务重启中断'};
@@ -40,6 +42,7 @@ function renderScreening(data){
   if(run.as_of)meta.append(el('p','行情时间：'+new Date(run.as_of).toLocaleString('zh-CN')+' · 来源：'+(run.source||'—'),'muted'));
   if(run.error)meta.append(el('p','失败原因：'+run.error,'error'));
   for(const warning of run.warnings||[])meta.append(el('p','提示：'+warning,'muted'));
+  if(screeningViewedRun)meta.append(el('p','当前正在查看历史选股记录；自动刷新不会切换当前结果。','muted'));
   status.append(meta);
   const candidates=run.candidates||[];
   if(candidates.length){
@@ -48,7 +51,7 @@ function renderScreening(data){
    head.append(hr);table.append(head);const body=el('tbody');
    for(const c of candidates){
     const row=el('tr'),checkCell=el('td');
-    const check=el('input');check.type='checkbox';check.name='screeningCandidate';check.value=c.stock.code;check.disabled=run.status!=='completed';check.onchange=updateScreeningSelection;checkCell.append(check);row.append(checkCell);
+    const check=el('input');check.type='checkbox';check.name='screeningCandidate';check.value=c.stock.code;check.checked=screeningSelectedCodes.has(c.stock.code);check.disabled=run.status!=='completed';check.onchange=()=>{if(check.checked)screeningSelectedCodes.add(c.stock.code);else screeningSelectedCodes.delete(c.stock.code);updateScreeningSelection()};checkCell.append(check);row.append(checkCell);
     for(const value of [String(c.rank),c.stock.name+' · '+c.stock.code,Number(c.score).toFixed(1),Number(c.price).toFixed(2),(Number(c.change_pct)>0?'+':'')+Number(c.change_pct).toFixed(2)+'%',screeningMoney(c.amount_cny),String(c.factor_coverage||0)+'/5']){
      const cell=el('td',value);row.append(cell)
     }
@@ -72,38 +75,41 @@ function renderScreening(data){
   const b=el('button',null,'screening-history');b.type='button';
   b.append(el('strong',(item.status==='completed'?'已完成':item.status==='failed'?'失败':item.status==='interrupted'?'已中断':'进行中')+' · '+new Date(item.created_at).toLocaleString('zh-CN')));
   b.append(el('small','快照 '+Number(item.snapshot_count||0)+' · 评分 '+Number(item.evaluated_count||0)+' · '+(item.as_of?new Date(item.as_of).toLocaleString('zh-CN'):'时间未知'),'muted'));
-  b.onclick=async()=>{try{const selected=await api('screening/runs/'+encodeURIComponent(item.id));screeningData.latest=selected;renderScreening(screeningData)}catch(e){$('screeningMessage').textContent=e.message}};
+  b.onclick=async()=>{try{const selected=await api('screening/runs/'+encodeURIComponent(item.id));screeningViewedRun=selected;screeningSelectedCodes.clear();renderScreening(screeningData)}catch(e){$('screeningMessage').textContent=e.message}};
   history.append(b)
  }
  updateScreeningSelection();
 }
 function updateScreeningSelection(){
- const count=document.querySelectorAll('input[name="screeningCandidate"]:checked').length;
+ const run=currentScreeningRun(),count=screeningSelectedCodes.size;
  $('screeningSelectedCount').textContent=count?('已选择 '+count+' 只'):'尚未选择候选';
- $('screeningPromote').disabled=count===0||!screeningData?.latest||screeningData.latest.status!=='completed';
+ $('screeningPromote').disabled=count===0||!run||run.status!=='completed';
 }
 async function refreshScreening(){
  if(screeningRefreshBusy)return;screeningRefreshBusy=true;
- try{const data=await api('screening');if(page!=='screening')return;screeningData=data;renderScreening(data)}
+ try{const data=await api('screening');if(page!=='screening')return;const previousLatest=screeningData?.latest?.id;screeningData=data;if(!screeningViewedRun&&previousLatest&&data.latest?.id!==previousLatest)screeningSelectedCodes.clear();renderScreening(data)}
  catch(e){if(page==='screening')$('screeningMessage').textContent=e.message}
  finally{screeningRefreshBusy=false}
 }
 $('screeningRefresh').onclick=()=>refreshScreening();
+$('screeningLatest').onclick=()=>{screeningViewedRun=null;screeningSelectedCodes.clear();if(screeningData)renderScreening(screeningData)};
 $('screeningForm').onsubmit=async e=>{
  e.preventDefault();const run=$('screeningRun');run.disabled=true;
  try{
   const candidateLimit=Number($('screeningLimit').value),minAmount=Number($('screeningMinAmount').value);
+  screeningViewedRun=null;screeningSelectedCodes.clear();
   await api('screening/run','POST',{candidate_limit:candidateLimit,min_amount_cny:minAmount});
   $('screeningMessage').textContent='选股任务已提交，正在获取全市场快照。';await refreshScreening()
  }catch(err){$('screeningMessage').textContent=err.message}
  finally{run.disabled=false}
 };
 $('screeningPromote').onclick=async()=>{
- const codes=[...document.querySelectorAll('input[name="screeningCandidate"]:checked')].map(x=>x.value);
- if(!codes.length||!screeningData?.latest)return;
+ const run=currentScreeningRun(),codes=[...screeningSelectedCodes];
+ if(!codes.length||!run)return;
  const b=$('screeningPromote');b.disabled=true;
  try{
-  const result=await api('screening/promote','POST',{run_id:screeningData.latest.id,codes});
+  const result=await api('screening/promote','POST',{run_id:run.id,codes});
+  screeningSelectedCodes.clear();
   $('screeningMessage').textContent='已加入自选 '+(result.added||[]).length+' 只；已存在 '+(result.already_present||[]).length+' 只。可返回自选股提交 AI 深度分析。';
   await load();await refreshScreening()
  }catch(err){$('screeningMessage').textContent=err.message;updateScreeningSelection()}
