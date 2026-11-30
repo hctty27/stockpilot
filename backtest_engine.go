@@ -216,6 +216,7 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
   "Sharpe 使用日收益率样本标准差、252交易日年化，风险无风险利率按0处理；等权基准为所选自选股区间首日开盘买入持有至末日收盘的等权平均，不是市场指数且不扣基准费用",
   "回测结束时未平仓持仓按最后有效收盘价盯市，不强制平仓；胜率与Profit Factor仅基于已平仓交易",
   "Chandelier ATR追踪防线破位作为日线策略信号在下一有效日线开盘执行；静态ATR止损/2R止盈未作为盘中委托模拟，日线OHLC无法还原盘中触发顺序与真实成交价",
+  "本回测是确定性规则组合的资金曲线撮合模拟；上游BacktestEngine主要评估历史AI报告建议与后续行情，不是同一种策略撮合模型，两者收益和胜率不可直接横向比较",
  }}
  if len(inputs)==0{return nil,errors.New("没有可回测的股票行情")}
  for _,in:=range inputs{if e:=validateBacktestMarketData(in.Data);e!=nil{return nil,fmt.Errorf("%s：%w",in.Stock.Code,e)};if signalKey=="combined"&&len(in.Signals)!=len(in.Data.Adjusted){return nil,errors.New("综合策略信号与日线长度不一致")};if signalKey!="combined"&&(in.StrategySignals==nil||len(in.StrategySignals[signalKey])!=len(in.Data.Adjusted)){return nil,errors.New("单策略信号与日线长度不一致")};result.DataSources[in.Stock.Code]=in.Data.Source}
