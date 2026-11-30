@@ -5,8 +5,9 @@ func TestAggregateAShareRows(t *testing.T){
  rows:=[]map[string]json.RawMessage{}
  add:=func(code,name string,p,pre,amount float64){m:=map[string]any{"f12":code,"f14":name,"f2":p,"f18":pre,"f6":amount,"f124":stamp};b,_:=json.Marshal(m);var r map[string]json.RawMessage;_ = json.Unmarshal(b,&r);rows=append(rows,r)}
  add("600000","浦发银行",11,10,1000);add("300001","特锐德",12,10,2000);add("800001","北交所样本",13,10,3000);add("600001","普通股票",9,10,4000);add("600002","普通股票",10,10,5000);add("600003","停牌样本",0,0,0)
+ dash:=map[string]any{"f12":"600004","f14":"停牌样本二","f2":"-","f5":"-","f6":"-","f18":10};raw,_:=json.Marshal(dash);var row map[string]json.RawMessage;_ = json.Unmarshal(raw,&row);rows=append(rows,row)
  s,e:=aggregateAShareRows(rows,day,now);if e!=nil{t.Fatal(e)}
- if s.Total!=6||s.Active!=5||s.NoTrade!=1||s.Up!=3||s.Down!=1||s.Flat!=1||s.LimitUp!=3||s.LimitDown!=1||s.TotalAmountCNY!=15000||!s.TimestampVerified{t.Fatalf("%+v",s)}
+ if s.Total!=7||s.Active!=5||s.NoTrade!=2||s.Up!=3||s.Down!=1||s.Flat!=1||s.LimitUp!=3||s.LimitDown!=1||s.TotalAmountCNY!=15000||!s.TimestampVerified{t.Fatalf("%+v",s)}
 }
 func TestAggregateAShareRejectsPartial(t *testing.T){
  now:=time.Date(2026,11,30,16,0,0,0,shanghaiNow().Location())
