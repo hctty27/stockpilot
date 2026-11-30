@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -54,12 +55,19 @@ func (a *App) run(jobs []Report) {
 		r.Bars,r.Source,e=fetchBars(ctx,r.Stock.Code)
 		if e==nil {
 			r.Indicators=calc(r.Bars)
-			r.Market=collectMarketContext(ctx,r.Stock.Code)
-			r.Company=collectCompanyContext(ctx,r.Stock.Code)
+			dailyWarning:=dailyDataWarning(r.Bars,shanghaiNow(),a.calendar)
+			if dailyWarning!=""{r.Warning=appendWarning(r.Warning,dailyWarning)}
+			var market *MarketContext;var company *CompanyContext;var news []News;var newsErr,chipErr error;var chips *ChipDistribution
+			var wg sync.WaitGroup;wg.Add(4)
+			go func(){defer wg.Done();market=collectMarketContext(ctx,r.Stock.Code)}()
+			go func(){defer wg.Done();company=collectCompanyContext(ctx,r.Stock.Code)}()
+			go func(){defer wg.Done();news,_,newsErr=searchNews(ctx,r.Stock,runtime)}()
+			go func(){defer wg.Done();chipCtx,stop:=context.WithTimeout(ctx,8*time.Second);defer stop();chips,chipErr=fetchChipDistribution(chipCtx,r.Stock.Code,r.Bars[len(r.Bars)-1])}()
+			wg.Wait()
+			r.Market,r.Company,r.News=market,company,news
 			for _,w:=range r.Company.Warnings {r.Warning=appendWarning(r.Warning,w)}
 			for _,w:=range r.Market.Warnings {r.Warning=appendWarning(r.Warning,w)}
-			r.News,_,e=searchNews(ctx,r.Stock,runtime)
-			if e!=nil {r.Warning=appendWarning(r.Warning,e.Error())}
+			if newsErr!=nil {r.Warning=appendWarning(r.Warning,newsErr.Error())}
 			a.mu.Lock()
 			cfg:=a.aiConfigLocked()
 			position,hasPosition:=a.state.Positions[r.Stock.Code]
@@ -67,15 +75,12 @@ func (a *App) run(jobs []Report) {
 			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
 			r.Decision=buildDecision(r)
 			if r.Decision!=nil {
-				chipCtx,chipCancel:=context.WithTimeout(ctx,8*time.Second)
-				chips,chipErr:=fetchChipDistribution(chipCtx,r.Stock.Code,r.Bars[len(r.Bars)-1])
-				chipCancel()
 				if chipErr!=nil {r.Warning=appendWarning(r.Warning,"筹码估算不可用："+chipErr.Error())} else {r.Decision.Chips=chips}
 				r.Decision.Checklist=buildTradingChecklist(r,r.Decision)
 			}
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
-			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
+			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{if r.Bars[len(r.Bars)-1].Date<expectedCompletedDay(shanghaiNow(),a.calendar){r.Research.Forecast5D="uncertain";r.Research.Limitations=appendWarning(r.Research.Limitations,"最新日线过旧，方向假设已标记为不确定")};r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
 		}
 		cancel()
 		if e!=nil {r.Status="failed";r.Error=e.Error()} else {r.Status="done";completed:=time.Now();r.CompletedAt=&completed}
