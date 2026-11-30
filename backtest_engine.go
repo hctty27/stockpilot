@@ -247,7 +247,7 @@ func simulateStrategyBacktestFor(c BacktestConfig,inputs []BacktestStockInput,ca
    delete(positions,code)
   }
   for _,code:=range codes{
-   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};if backtestSignal(in,idx-1,signalKey)=="buy"||in.Signals[idx-1]=="sell"{signalsCount++};if positions[code]!=nil||backtestSignal(in,idx-1,signalKey)!="buy"{continue}
+   idx:=dayBars[code];in:=findBacktestInput(inputs,code);if in==nil||idx==0{continue};signal:=backtestSignal(in,idx-1,signalKey);if signal=="buy"||signal=="sell"{signalsCount++};if positions[code]!=nil||signal!="buy"{continue}
    bar:=in.Data.Adjusted[idx];raw:=in.Data.Raw[idx]
    if raw.Volume<=0||bar.Volume<=0{skipSuspended++;continue}
    if priceLimitLocked(in.Stock,in.Data.Raw,idx,"buy",day){skipUp++;continue}
