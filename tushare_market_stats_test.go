@@ -28,7 +28,7 @@ func marketTushareFixtures()(tushareTable,tushareTable){
  daily:=tushareTable{
   Fields:[]string{"trade_date","amount","ts_code","close","pre_close"},
   Items:[][]json.RawMessage{
-   marketTushareRow(`"20261130"`,"1000",`"600000.SH"`,"11","10"),
+   marketTushareRow(`"20261130"`,"1000",`"600000.SH"`,"10.5","10"),
    marketTushareRow(`"20261130"`,"2000",`"300001.SZ"`,"8","10"),
    marketTushareRow(`"20261130"`,"3000",`"830001.BJ"`,"13","10"),
    marketTushareRow(`"20261130"`,"4000",`"000001.SZ"`,"10","10"),
