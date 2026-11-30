@@ -47,13 +47,9 @@ func buildTushareMarketStats(basic,daily tushareTable,day string)(*AllMarketStat
  stats:=&AllMarketStats{Universe:"沪深京A股",Total:len(universe),AsOf:day,TimestampVerified:false,Source:"Tushare daily + stock_basic（收盘日线备用）"}
  seen:=map[string]bool{}
  for _,row:=range dailyRows{
-  code,ok:=tushareAShareCode(quoteString(row["ts_code"]),map[string]string{".SH":"SSE",".SZ":"SZSE",".BJ":"BSE"}[strings.ToUpper(strings.TrimPrefix(quoteString(row["ts_code"]),strings.TrimSuffix(quoteString(row["ts_code"]),".SH")))])
-  // Resolve exchange suffix directly; non-A-share rows returned by a market-wide query are ignored.
-  if !ok{
-   ts:=strings.ToUpper(strings.TrimSpace(quoteString(row["ts_code"])))
-   suffix:="";if strings.HasSuffix(ts,".SH"){suffix="SSE"}else if strings.HasSuffix(ts,".SZ"){suffix="SZSE"}else if strings.HasSuffix(ts,".BJ"){suffix="BSE"}
-   code,ok=tushareAShareCode(ts,suffix)
-  }
+  ts:=strings.ToUpper(strings.TrimSpace(quoteString(row["ts_code"])))
+  exchange:="";if strings.HasSuffix(ts,".SH"){exchange="SSE"}else if strings.HasSuffix(ts,".SZ"){exchange="SZSE"}else if strings.HasSuffix(ts,".BJ"){exchange="BSE"}
+  code,ok:=tushareAShareCode(ts,exchange)
   if !ok{continue}
   if _,listed:=universe[code];!listed{continue}
   if seen[code]{return nil,errors.New("Tushare 当日日线存在重复股票")}
