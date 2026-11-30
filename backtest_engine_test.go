@@ -81,7 +81,7 @@ func TestBacktestMarketDataRejectsMismatchedSeries(t *testing.T){
 }
 
 func TestIndependentStrategySimulationUsesSeparateSignalStream(t *testing.T){
- cfg,inputs,cal:=backtestFixture()
+ cfg,inputs,cal:=backtestFixture(t)
  inputs[0].Signals=nil
  own:=make([]string,len(inputs[0].Data.Adjusted));own[69]="buy";own[70]="sell"
  inputs[0].StrategySignals=map[string][]string{"bull_trend":own}
