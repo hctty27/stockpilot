@@ -22,8 +22,8 @@ function drawChart(all){
  svg.onpointermove=e=>{const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const ctm=svg.getScreenCTM();if(!ctm)return;const p=point.matrixTransform(ctm.inverse()),i=Math.max(0,Math.min(bars.length-1,Math.floor((p.x-left)/step)));cursor.setAttribute('x1',px(i));cursor.setAttribute('x2',px(i));cursor.setAttribute('visibility','visible');info(i)};
  svg.onpointerleave=()=>{cursor.setAttribute('visibility','hidden');info(bars.length-1)};
 }
-const pages={ledger:['交易流水','手动记录成交、成本及已实现盈亏。'],evaluation:['历史验证','追踪报告完成后实际走势与规则表现。'],monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
-function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation','ledger'].includes(page);$('ledger').hidden=page!=='ledger';if(page==='ledger')refreshLedger();$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';if(page==='settings')refreshSourceHealth();$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation','ledger'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
+const pages={backtest:['策略回测','以历史日线重算策略，模拟资金、仓位、费用与交易限制。'],ledger:['交易流水','手动记录成交、成本及已实现盈亏。'],evaluation:['历史验证','追踪报告完成后实际走势与规则表现。'],monitor:['市场监控','盘后市场复盘、自选股异动与历史记录。'],portfolio:['持仓管理','记录持股数量与成本，查看参考盈亏。'],overview:['今日投研','跟踪自选股，沉淀每一次分析。'],watchlist:['自选股','管理你关注的沪深股票，查看最近一次分析行情。'],history:['投研报告','查看已完成的历史分析及行情依据。'],tasks:['分析任务','查看排队、运行、成功及失败任务，并重试失败记录。'],settings:['系统设置','配置 AI 服务及模型。']};
+function route(){const target=location.hash.slice(1);page=Object.hasOwn(pages,target)?target:'overview';selected=null;reportPage=1;$('pageTitle').textContent=pages[page][0];$('pageSubtitle').textContent=pages[page][1];$('metrics').hidden=page!=='overview';$('lists').hidden=['settings','portfolio','monitor','evaluation','ledger','backtest'].includes(page);$('ledger').hidden=page!=='ledger';if(page==='ledger')refreshLedger();$('backtest').hidden=page!=='backtest';if(page==='backtest')refreshBacktest(true);$('evaluation').hidden=page!=='evaluation';if(page==='evaluation')refreshEvaluation(true);$('monitor').hidden=page!=='monitor';if(page==='monitor')refreshMonitor(true);$('portfolio').hidden=page!=='portfolio';$('watchlist').hidden=!['overview','watchlist'].includes(page);$('history').hidden=!['overview','history','tasks'].includes(page);$('settings').hidden=page!=='settings';if(page==='settings')refreshSourceHealth();$('filters').hidden=page==='overview';$('reportFilter').hidden=page==='history';$('reportFilter').value='all';$('reportSearch').value='';$('historyTitle').textContent=page==='tasks'?'任务记录':page==='history'?'历史报告':'最近分析';$('lists').classList.toggle('single',page!=='overview');$('all').hidden=['settings','history','portfolio','monitor','evaluation','ledger','backtest'].includes(page);document.querySelectorAll('.nav a').forEach(a=>{const active=a.getAttribute('href')==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});render();window.scrollTo(0,0)}
 function setTheme(theme){document.documentElement.dataset.theme=theme;$('theme').textContent=theme==='light'?'深色模式':'浅色模式';try{localStorage.setItem('stockpilot-theme',theme)}catch{}}
 let initial='dark';try{initial=localStorage.getItem('stockpilot-theme')||'dark'}catch{}setTheme(initial==='light'?'light':'dark');$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 $('reportSearch').oninput=()=>{selected=null;reportPage=1;render()};$('reportFilter').onchange=()=>{selected=null;reportPage=1;render()};$('prevPage').onclick=()=>{reportPage--;selected=null;render()};$('nextPage').onclick=()=>{reportPage++;selected=null;render()};document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.range);document.querySelectorAll('[data-range]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));if(detailData&&detailData.id===selected)show(detailData)});window.addEventListener('hashchange',route);
@@ -271,3 +271,49 @@ async function refreshSourceHealth(){
 $('sourceRefresh').onclick=refreshSourceHealth;
 
 route();
+
+async function refreshBacktest(config=false){
+ try{
+  const v=await api('backtest');if(page!=='backtest')return;
+  $('backtestRun').disabled=v.busy;
+  const root=$('backtestResult');root.replaceChildren();
+  if(config){
+   const state=await api('state'),wrap=$('backtestStocks');wrap.replaceChildren();
+   if(!state.stocks?.length)wrap.append(el('p','请先添加自选股','muted'));
+   else state.stocks.forEach((s,i)=>{const label=el('label',null,'backtest-stock');const input=el('input');input.type='checkbox';input.name='backtestCode';input.value=s.code;input.checked=i<10;label.append(input,document.createTextNode(' '+s.name+' · '+s.code));wrap.append(label)});
+   $('backtestStart').value='2026-01-01';$('backtestEnd').value='';
+  }
+  if(v.busy)root.append(el('p','回测运行中：正在获取原始/前复权行情并逐日重算策略，页面可离开后再回来查看。','muted'));
+  const r=v.result;if(!r){if(!v.busy)root.append(el('p','暂无撮合回测结果。请选择股票和日期范围后运行。','muted'));return}
+  if(r.status==='failed'){root.append(el('p','回测失败：'+r.error,'error'));return}
+  const m=r.metrics||{},pct=n=>typeof n==='number'?n.toFixed(2)+'%':'—',money=n=>'¥'+Number(n||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  root.append(el('p','完成时间 '+new Date(r.created_at).toLocaleString('zh-CN')+' · '+r.config.start_date+' 至 '+r.config.end_date+' · '+r.config.codes.join('、'),'muted'));
+  const metrics=el('div',null,'numbers');
+  for(const [name,value] of [['期末权益',money(m.final_equity)],['总收益',pct(m.total_return_pct)],['年化收益',pct(m.annualized_return_pct)],['最大回撤',pct(m.max_drawdown_pct)],['夏普比率',Number(m.sharpe||0).toFixed(2)],['胜率',pct(m.win_rate_pct)],['已平仓交易',String(m.closed_trades)],['总费用',money(m.total_fees)]]){const cell=el('div',null,'metric');cell.append(el('small',name),el('strong',value));metrics.append(cell)}root.append(metrics);
+  if(m.benchmark_return_pct!=null)root.append(el('p','等权买入持有基准：'+pct(m.benchmark_return_pct)+' · 成交信号 '+m.signals+' · 涨停未成交 '+m.skipped_limit_up+' · 跌停未成交 '+m.skipped_limit_down+' · 停牌/无成交 '+m.skipped_suspended,'muted'));
+  root.append(el('h3','资金曲线'));const curve=r.equity_curve||[];
+  if(curve.length>1){
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label','回测资金权益曲线');
+   const vals=curve.map(x=>x.equity),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
+   const pts=vals.map((v,i)=>[16+i*768/(vals.length-1),205-(v-lo)/span*175]);
+   const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke','var(--accent)');path.setAttribute('stroke-width','2.5');svg.append(path);
+   for(const y of [30,117,205]){const line=document.createElementNS(svg.namespaceURI,'line');line.setAttribute('x1','16');line.setAttribute('x2','784');line.setAttribute('y1',String(y));line.setAttribute('y2',String(y));line.setAttribute('stroke','var(--line)');line.setAttribute('stroke-dasharray','4 5');svg.insertBefore(line,path)}
+   root.append(svg,el('p',curve[0].date+' · '+money(curve[0].equity)+' → '+curve[curve.length-1].date+' · '+money(curve[curve.length-1].equity),'muted'));
+  }
+  root.append(el('h3','已完成交易'),el('p','每笔交易在前一交易日收盘产生信号，下一有效日线开盘执行；卖出只能发生在买入日之后。','muted'));
+  const trades=r.trades||[];if(!trades.length)root.append(el('p','区间内没有完成的买卖往返；请检查策略信号和数据覆盖。','muted'));
+  else{const table=el('table');const head=el('tr');for(const h of ['股票','买入日期','卖出日期','股数','买入价','卖出价','净盈亏','收益率']){const th=el('th',h);head.append(th)}const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');for(const t of trades.slice(-100).reverse()){const row=el('tr');for(const v of [t.name+' '+t.code,t.entry_date,t.exit_date,String(t.shares),Number(t.entry_price).toFixed(2),Number(t.exit_price).toFixed(2),money(t.pnl),pct(t.return_pct)])row.append(el('td',v));body.append(row)}table.append(body);root.append(table)}
+  if((r.open_positions||[]).length){root.append(el('h3','期末未平仓持仓'));for(const p of r.open_positions)root.append(el('p',p.name+' · '+p.shares+' 股 · '+money(p.market_value)+' · 浮动盈亏 '+money(p.unrealized_pnl),'muted'))}
+  root.append(el('h3','数据来源与模拟边界'));for(const [code,source] of Object.entries(r.data_sources||{}))root.append(el('p',code+' · '+source,'muted'));for(const text of r.limitations||[])root.append(el('p','• '+text,'muted'));
+ }catch(e){if(page==='backtest')$('backtestMessage').textContent=e.message}
+}
+$('backtestForm').onsubmit=async e=>{
+ e.preventDefault();const b=$('backtestRun');b.disabled=true;
+ try{
+  const codes=[...document.querySelectorAll('input[name="backtestCode"]:checked')].map(x=>x.value);
+  const pct=(id)=>Number($(id).value)/100;
+  await api('backtest/run','POST',{codes,start_date:$('backtestStart').value,end_date:$('backtestEnd').value,initial_capital:Number($('backtestCapital').value),max_positions:Number($('backtestMaxPositions').value),position_pct:Number($('backtestPositionPct').value),commission_rate:pct('backtestCommission'),min_commission:Number($('backtestMinCommission').value),stamp_duty_rate:pct('backtestStamp'),transfer_fee_rate:pct('backtestTransfer'),slippage_rate:pct('backtestSlippage')});
+  $('backtestMessage').textContent='回测已提交';await refreshBacktest();
+ }catch(e){$('backtestMessage').textContent=e.message;b.disabled=false}
+};
+setInterval(()=>{if(page==='backtest'&&!document.hidden)refreshBacktest()},15000);

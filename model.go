@@ -77,4 +77,5 @@ type App struct {
 	calendar MarketCalendar
 	reviewMu sync.Mutex
 	evaluationMu sync.Mutex
+	backtestMu sync.Mutex
 }

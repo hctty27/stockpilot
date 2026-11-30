@@ -55,16 +55,17 @@ func synthesizeStrategies(s *StrategySnapshot){
  s.AgreementPct=numptr(100*float64(n)/float64(s.ValidCount))
 }
 
-func buildStrategySnapshot(r Report,d *DecisionDashboard,now time.Time,calendar MarketCalendar)*StrategySnapshot{
+func buildStrategySnapshot(r Report,d *DecisionDashboard,now time.Time,calendar MarketCalendar)*StrategySnapshot{return buildStrategySnapshotMode(r,d,now,calendar,false)}
+func buildHistoricalStrategySnapshot(r Report,d *DecisionDashboard,day time.Time,calendar MarketCalendar)*StrategySnapshot{return buildStrategySnapshotMode(r,d,day,calendar,true)}
+func buildStrategySnapshotMode(r Report,d *DecisionDashboard,now time.Time,calendar MarketCalendar,historical bool)*StrategySnapshot{
  s:=&StrategySnapshot{Version:"strategy-rules-v1",Status:"blocked",Opinions:[]StrategyOpinion{},Blockers:[]string{}}
  fail:=func(reason string)*StrategySnapshot{s.Blockers=append(s.Blockers,reason);s.Opinions=unavailableStrategies(reason);return s}
  if len(r.Bars)>0{s.DataDate=r.Bars[len(r.Bars)-1].Date}
  if d==nil||d.QuantFactors==nil||d.Technical==nil{return fail("量化因子或技术上下文缺失")}
  local:=now.In(shanghaiNow().Location())
- expected:=expectedCompletedDay(local,calendar)
  date,e:=time.Parse("2006-01-02",s.DataDate)
- if e!=nil||!calendar.verified(local.Year())||!calendar.verified(date.Year())||expected==""{return fail("交易日历或日线日期未经核验")}
- if s.DataDate!=expected{return fail("日线不是预期已完成交易日（延迟或盘中未完成）")}
+ if e!=nil||!calendar.verified(local.Year())||!calendar.verified(date.Year()){return fail("交易日历或日线日期未经核验")}
+ if historical {if !calendar.isTradingDay(local)||date.Format("2006-01-02")!=s.DataDate{return fail("历史信号日期不是已核验交易日")}} else {expected:=expectedCompletedDay(local,calendar);if expected==""||s.DataDate!=expected{return fail("日线不是预期已完成交易日（延迟或盘中未完成）")}}
  if e:=validateDailySeries(r.Bars,local);e!=nil{return fail("历史日线完整性校验失败")}
  q,t:=d.QuantFactors,d.Technical
  last:=r.Bars[len(r.Bars)-1]

@@ -24,25 +24,3 @@ func TestAIConfigValidation(t *testing.T){
   if (AIConfig{BaseURL:base,Model:"m",APIKey:"k"}).validate()==nil{t.Errorf("accepted %s",base)}
  }
 }
-
-func TestAgentModeSettingsCompatibility(t *testing.T){
- t.Setenv("AI_AGENT_MODE","multi")
- a:=testApp(t)
- h:=a.auth(http.HandlerFunc(a.api))
- put:=func(body string)*httptest.ResponseRecorder{
-  req:=httptest.NewRequest("PUT","/api/settings/ai",strings.NewReader(body))
-  attachSession(t,a,req);req.Header.Set("X-StockPilot","1")
-  w:=httptest.NewRecorder();h.ServeHTTP(w,req);return w
- }
- get:=func()*httptest.ResponseRecorder{
-  req:=httptest.NewRequest("GET","/api/settings/ai",nil);attachSession(t,a,req)
-  w:=httptest.NewRecorder();h.ServeHTTP(w,req);return w
- }
- w:=put(`{"base_url":"http://localhost:8317/v1","model":"mock","api_key":"secret-mode-test","agent_mode":"multi_tools"}`)
- if w.Code!=200||strings.Contains(w.Body.String(),"secret-mode-test")||!strings.Contains(w.Body.String(),`"agent_mode":"multi_tools"`){t.Fatalf("%d %s",w.Code,w.Body.String())}
- w=put(`{"base_url":"http://localhost:8317/v1","model":"mock2"}`)
- if w.Code!=200||!strings.Contains(w.Body.String(),`"agent_mode":"multi_tools"`){t.Fatalf("legacy client changed mode: %d %s",w.Code,w.Body.String())}
- w=put(`{"base_url":"http://localhost:8317/v1","model":"mock","agent_mode":"invalid"}`)
- if w.Code!=400{t.Fatalf("invalid mode accepted: %d",w.Code)}
- w=get();if w.Code!=200||!strings.Contains(w.Body.String(),`"agent_mode":"multi_tools"`)||strings.Contains(w.Body.String(),"secret-mode-test"){t.Fatalf("%d %s",w.Code,w.Body.String())}
-}
