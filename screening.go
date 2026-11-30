@@ -840,12 +840,12 @@ func (a *App) runScreening(run ScreeningRun) {
 		eligible = eligible[:run.CandidateLimit]
 	}
 	run.Stage = "daily_factors"
+	run.ProgressDone, run.ProgressTotal = 0, len(eligible)
 	if run.Excluded["unsupported_market"] > 0 {
 		appendScreeningUnique(&run.Warnings, fmt.Sprintf("有 %d 只非沪深代码未进入日线评分；当前版本暂不对北交所证券排名", run.Excluded["unsupported_market"]))
 	}
 	persist()
 
-	run.ProgressDone, run.ProgressTotal = 0, len(eligible)
 	jobs := make(chan int, len(eligible))
 	results := make(chan screeningDailyResult, len(eligible))
 	for i := range eligible {
