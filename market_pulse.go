@@ -150,7 +150,7 @@ func collectMarketPulse(ctx context.Context,day string,loc *time.Location)*Marke
 	}
 	for i,e:=range poolErr{if e!=nil{label:="涨停池";if i==1{label="跌停池"};p.Warnings=append(p.Warnings,label+"统计不可用")}}
 	if marketErr!=nil{p.Warnings=append(p.Warnings,"全市场涨跌家数/成交额不可用："+marketErr.Error())}else if p.MarketStats!=nil&&!p.MarketStats.TimestampVerified{p.Warnings=append(p.Warnings,"全市场快照未取得完整交易所时间戳，数值可供观察但时效未完全核实")}
-	if rotationErr!=nil{p.Warnings=append(p.Warnings,"5/10日行业轮动覆盖不完整："+rotationErr.Error())}
+	if rotationErr!=nil{p.Warnings=append(p.Warnings,"5/10日行业轮动覆盖不完整："+rotationErr.Error())}else if p.IndustryRotation!=nil&&p.IndustryRotation.CoveredCount<p.IndustryRotation.UniverseCount{p.Warnings=append(p.Warnings,fmt.Sprintf("行业轮动覆盖 %d/%d 个行业板块（%.1f%%），排名仅代表有效样本",p.IndustryRotation.CoveredCount,p.IndustryRotation.UniverseCount,p.IndustryRotation.CoveragePct))}
 	p.Warnings=append(p.Warnings,"指数成分统计仅作分组观察，不可相加为全市场；全市场统计按沪深京A股快照计算，无成交股票不计入涨跌家数；板块之间存在重叠，不汇总板块成交额或资金流；涨跌停池仍为供应商口径")
 	return p
 }
