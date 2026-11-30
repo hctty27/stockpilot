@@ -12,7 +12,7 @@ StockPilot **不是上游的等价 Go 移植版**。它是以 A 股、单进程�
 |---|---|---|---|
 | 日线行情 | 腾讯前复权、东方财富前复权、可选 Tushare；A 股为主 | AkShare、Baostock、YFinance、Tushare、Pytdx、Longbridge、Futu、TickFlow 等多市场数据源 | 部分覆盖，数据源链不同 |
 | 实时行情 | 东方财富主源，腾讯/新浪备用；不拼接不同来源报价字段 | 多市场实时行情及多 Provider 路由 | 部分覆盖 |
-| 技术指标 | Go 计算 MA、MACD、RSI、ATR、均线乖离、成交量倍数 | 技术 Agent 工具调用、量价分析、形态和多因子工具 | 部分覆盖，不能声称逐项算法一致 |
+| 技术指标 | Go 计算 MA、MACD、RSI、ATR、均线乖离、成交量倍数；P1.3 新增 BOLL、Donchian、ATR/HV/VCP、KDJ、Wilder ADX、OBV/VWAP/MFI、ROC、60日回撤和 Sharpe 的独立快照 | 技术 Agent 工具调用、量价分析、形态和多因子工具 | 核心日线因子已覆盖一组上游 QuantFactorResult；仍需与上游固定样本逐项黄金值对照，不能声称完整投研体系一致 |
 | 财务与公告 | 东方财富财务摘要、有限公告索引及正文摘录 | 多 Provider 基本面、公告和研究上下文 | 部分覆盖 |
 | 新闻 | Tavily、Brave、博查、SerpAPI、MiniMax、SearXNG 可选链路 | 多新闻源、社交情绪及情报聚合 | 部分覆盖 |
 | 筹码分布 | 原先为日线换手率模型估算；本分支新增可选 Tushare `cyq_chips` 原始数据，失败回退估算 | Tushare CYQ、妙想等 Provider，带数据源优先级和熔断 | 本分支合并后更接近，但仍缺妙想等 Provider |
