@@ -26,6 +26,7 @@ function drawChart(all){
 let screeningData=null,screeningRefreshBusy=false;
 function screeningMoney(v){if(!Number.isFinite(Number(v)))return '—';const n=Number(v);return n>=100000000?(n/100000000).toFixed(2)+' 亿':n>=1000000?(n/1000000).toFixed(1)+' 百万':Math.round(n).toLocaleString('zh-CN')}
 function renderScreening(data){
+ $('screeningRun').disabled=!!data.busy;
  const status=$('screeningStatus'),results=$('screeningResults'),history=$('screeningHistory');
  status.replaceChildren();results.replaceChildren();history.replaceChildren();
  const run=data.latest;
