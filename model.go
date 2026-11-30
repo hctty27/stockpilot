@@ -78,4 +78,5 @@ type App struct {
 	reviewMu sync.Mutex
 	evaluationMu sync.Mutex
 	backtestMu sync.Mutex
+	screeningBusy bool
 }

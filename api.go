@@ -18,6 +18,7 @@ func fail(w http.ResponseWriter, status int, msg string) {
 	write(w, status, map[string]string{"error": msg})
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/screening") { a.screeningAPI(w,r); return }
 	if r.URL.Path=="/api/source-health"&&r.Method=="GET"{write(w,200,sourceHealth());return}
 	if r.URL.Path=="/api/ask"{a.askAPI(w,r);return}
 	if strings.HasPrefix(r.URL.Path,"/api/settings/ai") { a.aiSettings(w,r);return }
@@ -32,7 +33,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		write(w, 200, map[string]any{"stocks": a.state.Stocks, "portfolio":summarizePortfolio(a.state), "reports": summarizeReports(a.state.Reports), "busy": a.busy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": newsConfigured(a.runtimeLocked())})
+		write(w, 200, map[string]any{"stocks": a.state.Stocks, "portfolio":summarizePortfolio(a.state), "reports": summarizeReports(a.state.Reports), "busy": a.busy || a.screeningBusy, "screening_busy": a.screeningBusy, "schedule": a.runtimeLocked().ScheduleTime, "schedule_enabled": a.runtimeLocked().ScheduleEnabled, "ai_configured": a.aiConfigLocked().validate()==nil, "news_configured": newsConfigured(a.runtimeLocked())})
 	case r.Method=="GET" && strings.HasPrefix(r.URL.Path,"/api/reports/"):
 		id:=strings.TrimPrefix(r.URL.Path,"/api/reports/")
 		for _,report:=range a.state.Reports{if report.ID==id{write(w,200,report);return}}
@@ -82,8 +83,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(w, 404, "股票不存在")
 	case r.Method == "POST" && r.URL.Path == "/api/analyze":
-		if a.busy {
-			fail(w, 409, "已有任务运行中")
+		if a.busy || a.screeningBusy {
+			fail(w, 409, "已有分析或选股任务运行中")
 			return
 		}
 		var v struct {
@@ -106,7 +107,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if e:=a.enqueueLocked(selected,"");e!=nil { fail(w,500,"任务保存失败");return }
 		write(w,202,map[string]bool{"accepted":true})
 	case r.Method=="POST" && strings.HasPrefix(r.URL.Path,"/api/reports/") && strings.HasSuffix(r.URL.Path,"/retry"):
-		if a.busy { fail(w,409,"已有任务运行中");return }
+		if a.busy || a.screeningBusy { fail(w,409,"已有分析或选股任务运行中");return }
 		id:=strings.TrimSuffix(strings.TrimPrefix(r.URL.Path,"/api/reports/"),"/retry")
 		for _, old:=range a.state.Reports {
 			if old.ID!=id {continue}

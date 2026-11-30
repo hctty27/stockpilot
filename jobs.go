@@ -13,7 +13,7 @@ import (
 // enqueueLocked persists the complete batch before starting any work.
 // Caller holds a.mu. Failed writes leave state unchanged.
 func (a *App) enqueueLocked(stocks []Stock, scheduledDay string) error {
-	if a.busy { return errors.New("已有任务运行中") }
+	if a.busy || a.screeningBusy { return errors.New("已有分析或选股任务运行中") }
 	if len(stocks)==0 { return errors.New("请选择自选股") }
 	old := a.state
 	now := time.Now()
@@ -116,7 +116,7 @@ func (a *App) schedule() {
 		}
 		a.mu.Lock()
 		cfg:=a.runtimeLocked()
-		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy,len(a.state.Stocks)) {
+		if scheduledDue(now,cfg,a.state.LastScheduled,a.busy||a.screeningBusy,len(a.state.Stocks)) {
 			if e:=a.enqueueLocked(append([]Stock(nil),a.state.Stocks...),day);e!=nil {log.Print("schedule enqueue: ",e)}
 		}
 		a.mu.Unlock()

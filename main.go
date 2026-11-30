@@ -74,6 +74,7 @@ func main() {
 	root.HandleFunc("/api/auth/logout",a.auth(http.HandlerFunc(a.logout)).ServeHTTP)
 	root.Handle("/", a.auth(mux))
 	if _,e:=db.Exec("UPDATE monitor_events SET status='interrupted' WHERE status='running'");e!=nil{log.Fatal(e)}
+	if _,e:=db.Exec("UPDATE screening_runs SET status='interrupted' WHERE status IN ('queued','running')");e!=nil{log.Fatal(e)}
 	go a.schedule()
 	go a.monitorLoop()
 	go a.evaluationLoop()
