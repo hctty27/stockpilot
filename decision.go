@@ -15,6 +15,7 @@ type SignalDimension struct {
 type DecisionDashboard struct {
  Version string `json:"version"`
  Technical *TechnicalContext `json:"technical_context,omitempty"`
+ Chips *ChipDistribution `json:"chip_distribution,omitempty"`
  Date string `json:"date"`
  Dimensions []SignalDimension `json:"dimensions"`
  Score *int `json:"score,omitempty"`

@@ -66,6 +66,12 @@ func (a *App) run(jobs []Report) {
 			a.mu.Unlock()
 			if hasPosition&&position.IncludeInAI{r.Position=positionSnapshot(position,r.Market)}
 			r.Decision=buildDecision(r)
+			if r.Decision!=nil {
+				chipCtx,chipCancel:=context.WithTimeout(ctx,8*time.Second)
+				chips,chipErr:=fetchChipDistribution(chipCtx,r.Stock.Code,r.Bars[len(r.Bars)-1])
+				chipCancel()
+				if chipErr!=nil {r.Warning=appendWarning(r.Warning,"筹码估算不可用："+chipErr.Error())} else {r.Decision.Chips=chips}
+			}
 			r.Model=cfg.Model
 			r.Analysis,e=analyze(ctx,r,cfg)
 			if e==nil { r.Research=parseResearch(r.Analysis);if r.Research!=nil{r.Analysis=r.Research.text()}else{r.Warning=appendWarning(r.Warning,"模型未返回有效结构化报告，已保留原文")} }
