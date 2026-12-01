@@ -29,7 +29,9 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS monitor_events (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created INTEGER NOT NULL, status TEXT NOT NULL, payload BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS monitor_events_created ON monitor_events(created);
 CREATE TABLE IF NOT EXISTS screening_runs (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, status TEXT NOT NULL, payload BLOB NOT NULL);
-CREATE INDEX IF NOT EXISTS screening_runs_created ON screening_runs(created_at);`
+CREATE INDEX IF NOT EXISTS screening_runs_created ON screening_runs(created_at);
+CREATE TABLE IF NOT EXISTS chat_sessions (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS chat_sessions_updated ON chat_sessions(updated_at);`
 
 func openState(path,legacy string)(*sql.DB,State,error){
  state:=State{Stocks:[]Stock{},Reports:[]Report{}}
