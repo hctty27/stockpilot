@@ -1,4 +1,4 @@
 Explicit GHCR publish request
-Source: 2cf9ec4924fe1d02d6b853a401a89b8f892e9a5f
-Reason: publish the unified Compose configuration from PR #25. Keep compose.yaml as the single source for both local builds and GHCR deployments; compose.release.yaml has been removed. This release includes the previously published Skill Agent Runtime v1.
+Source: eadef07e136a9c016ac063dfc8688d7d8c44d09c
+Reason: publish StockPilot after merging PR #26 (20 built-in strategies) and PR #27 (standalone strategy chat and multi-strategy debate).
 Requested: 2026-12-01
