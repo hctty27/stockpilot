@@ -1,5 +1,6 @@
 services:
   stockpilot:
+    image: ghcr.io/hctty27/stockpilot:latest
     build: .
     container_name: stockpilot
     restart: unless-stopped
