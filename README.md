@@ -7,7 +7,7 @@
 ```sh
 mkdir -p /home/project/stockpilot
 cd /home/project/stockpilot
-curl -fL https://raw.githubusercontent.com/hctty27/stockpilot/main/compose.release.yaml -o compose.yaml
+curl -fL https://raw.githubusercontent.com/hctty27/stockpilot/main/compose.yaml -o compose.yaml
 [ -f .env ] || curl -fL https://raw.githubusercontent.com/hctty27/stockpilot/main/.env.example -o .env
 mkdir -p data backups
 sudo chown 10001:10001 data
@@ -18,7 +18,7 @@ openssl rand -hex 32
 vim .env
 docker compose config --quiet
 docker compose pull
-docker compose up -d
+docker compose up -d --no-build
 curl -fsS http://127.0.0.1:8081/healthz
 ```
 
@@ -38,11 +38,11 @@ stockpilot/
 
 ## 数据与升级
 
-数据默认位于 ./data/stockpilot.db；.env 中加密密钥须单独安全备份。停止服务后备份整个 data 目录和 .env，保护备份权限；backups 不会自动写入。更新镜像使用：
+数据默认位于 ./data/stockpilot.db；.env 中加密密钥须单独安全备份。停止服务后备份整个 data 目录和 .env，保护备份权限；backups 不会自动写入。唯一的 `compose.yaml` 同时声明 GHCR 镜像和本地构建：服务器先拉取镜像，再用 `--no-build` 启动；本地开发使用 `docker compose up -d --build` 强制从源码构建。更新镜像使用：
 
 ```sh
 docker compose pull
-docker compose up -d
+docker compose up -d --no-build
 ```
 
 **旧命名卷用户注意：** 原版本使用 stockpilot-data 命名卷，直接更换 Compose 会启动一个新的空数据库。先停止旧服务，通过 docker inspect stockpilot 确认 /app/data 对应的旧卷，备份并复制完整内容至新 data 目录，确保 UID 10001 可读写，再切换 Compose。不要删除原卷，直到新部署数据验证无误。新部署无需迁移。若仍希望使用命名卷，可通过本地 override 替换挂载并声明该卷。
