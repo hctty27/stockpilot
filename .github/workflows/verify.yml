@@ -61,7 +61,6 @@ jobs:
           chmod 600 .env
           docker tag stockpilot:verify ghcr.io/hctty27/stockpilot:latest
           docker compose -f compose.yaml config --quiet
-          docker compose -f compose.yaml config --quiet
           trap 'docker compose -f compose.yaml logs || true; docker compose -f compose.yaml down || true' EXIT
           docker compose -f compose.yaml up -d --no-build --pull never
           for i in $(seq 1 30); do
