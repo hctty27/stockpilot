@@ -1,4 +1,4 @@
 Explicit GHCR publish request
-Source: 3f44e9a4e61cbdcbeb701f221b62b2ad887d3b73
-Reason: publish PR #24 Skill Agent Runtime v1 (Skill Registry, market-state routing, bounded concurrent Skill agents, structured opinion validation, conflict synthesis, report trace UI).
-Requested: 2026-11-30
+Source: 2cf9ec4924fe1d02d6b853a401a89b8f892e9a5f
+Reason: publish the unified Compose configuration from PR #25. Keep compose.yaml as the single source for both local builds and GHCR deployments; compose.release.yaml has been removed. This release includes the previously published Skill Agent Runtime v1.
+Requested: 2026-12-01
