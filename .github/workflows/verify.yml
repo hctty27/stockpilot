@@ -61,9 +61,9 @@ jobs:
           chmod 600 .env
           docker tag stockpilot:verify ghcr.io/hctty27/stockpilot:latest
           docker compose -f compose.yaml config --quiet
-          docker compose -f compose.release.yaml config --quiet
-          trap 'docker compose -f compose.release.yaml logs || true; docker compose -f compose.release.yaml down || true' EXIT
-          docker compose -f compose.release.yaml up -d --pull never
+          docker compose -f compose.yaml config --quiet
+          trap 'docker compose -f compose.yaml logs || true; docker compose -f compose.yaml down || true' EXIT
+          docker compose -f compose.yaml up -d --no-build --pull never
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8081/healthz; then break; fi
             sleep 1
@@ -71,8 +71,8 @@ jobs:
           curl -fsS http://127.0.0.1:8081/healthz
           sudo test -s data/stockpilot.db
           test "$(docker inspect stockpilot --format '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Type}}{{end}}{{end}}')" = bind
-          docker compose -f compose.release.yaml down
-          docker compose -f compose.release.yaml up -d --pull never
+          docker compose -f compose.yaml down
+          docker compose -f compose.yaml up -d --no-build --pull never
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8081/healthz; then break; fi
             sleep 1
