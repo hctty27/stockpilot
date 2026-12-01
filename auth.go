@@ -67,7 +67,7 @@ func (a *App) auth(next http.Handler)http.Handler{
   valid,e:=a.validSession(r)
   if e!=nil{fail(w,503,"会话服务暂不可用");return}
   if !valid{
-   if r.URL.Path=="/"&&(r.Method=="GET"||r.Method=="HEAD"){http.Redirect(w,r,"/login",http.StatusSeeOther);return}
+   if (r.URL.Path=="/"||r.URL.Path=="/chat")&&(r.Method=="GET"||r.Method=="HEAD"){http.Redirect(w,r,"/login",http.StatusSeeOther);return}
    fail(w,401,"请重新登录");return
   }
   if r.Method!="GET"&&r.Method!="HEAD"&&!sameOriginWrite(r){fail(w,403,"请求来源无效");return}

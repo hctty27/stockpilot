@@ -22,7 +22,7 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: false
-      - run: node --check web/app.js && node --check web/login.js
+      - run: node --check web/app.js && node --check web/login.js && node --check web/chat.js
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - run: docker build -t stockpilot:verify .

@@ -10,7 +10,7 @@ import (
  _ "time/tzdata"
 )
 
-//go:embed web/index.html web/style.css web/app.js web/login.html web/login.js
+//go:embed web/index.html web/style.css web/app.js web/login.html web/login.js web/chat.html web/chat.js
 var ui embed.FS
 
 func env(k, d string) string {
@@ -51,11 +51,16 @@ func main() {
 		switch r.URL.Path {
 		case "/assets/style.css":path,contentType="web/style.css","text/css; charset=utf-8"
 		case "/assets/app.js":path,contentType="web/app.js","text/javascript; charset=utf-8"
+		case "/assets/chat.js":path,contentType="web/chat.js","text/javascript; charset=utf-8"
 		default:http.NotFound(w,r);return
 		}
 		b,err:=ui.ReadFile(path);if err!=nil{http.NotFound(w,r);return}
 		w.Header().Set("Content-Type",contentType)
 		_,_=w.Write(b)
+	})
+	mux.HandleFunc("/chat", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method!="GET" && r.Method!="HEAD" { fail(w,405,"不支持的方法"); return }
+		b,_:=ui.ReadFile("web/chat.html");w.Header().Set("Content-Type","text/html; charset=utf-8");_,_=w.Write(b)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
@@ -78,7 +83,7 @@ func main() {
 	go a.schedule()
 	go a.monitorLoop()
 	go a.evaluationLoop()
-	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: root, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: root, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Print("StockPilot listening on ", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }
