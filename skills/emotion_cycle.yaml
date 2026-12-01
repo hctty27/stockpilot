@@ -1,0 +1,16 @@
+name: emotion_cycle
+version: "1.0.0"
+display_name: 情绪周期
+description: 情绪周期的只读证据研究与风险评估。
+category: framework
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 100
+market_regimes: [sector_hot, volatile]
+required_evidence: [daily_bars, market_context, news, technical, risk]
+aliases: [情绪, 情绪周期]
+instructions: |
+  结合当前换手、近期量价变化、均线位置和可核实新闻，区分冷淡、升温、分化及过热。比较近期成交量而非臆造历史换手率、机构持仓或社交情绪；单股代理指标不能证明全市场情绪。缺少多项相互印证时保持hold。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

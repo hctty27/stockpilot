@@ -1,0 +1,16 @@
+name: bottom_volume
+version: "1.0.0"
+display_name: 底部放量
+description: 底部放量的只读证据研究与风险评估。
+category: reversal
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 60
+market_regimes: [trending_down, oversold_rebound]
+required_evidence: [daily_bars, technical, risk]
+aliases: [地量见底, 底部放量]
+instructions: |
+  先确认过去20日高点至近期低点明显下跌，比较最新日成交量与之前5日均量（不含当前日）。关注跌幅超过15%、量能超过3倍、阳线企稳且未创新低的组合。缺少反转确认保持hold，不将放量下跌视作见底。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

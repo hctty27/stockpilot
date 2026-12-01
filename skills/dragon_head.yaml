@@ -1,0 +1,16 @@
+name: dragon_head
+version: "1.0.0"
+display_name: 龙头策略
+description: 龙头策略的只读证据研究与风险评估。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 90
+market_regimes: [sector_hot]
+required_evidence: [market_context, news, technical, risk]
+aliases: [龙头, 龙头战法]
+instructions: |
+  核查个股行业与板块强度是否有同日证据，比较个股相对行业涨幅、换手率与量比。结合可核实的新闻催化评估业务相关性，警惕高乖离与兑现。缺少完整板块成分排名不得确认全板块龙头，缺少关键字段保持hold。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

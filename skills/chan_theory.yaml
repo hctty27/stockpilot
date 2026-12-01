@@ -1,0 +1,16 @@
+name: chan_theory
+version: "1.0.0"
+display_name: 缠论
+description: 缠论的只读证据研究与风险评估。
+category: framework
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 80
+market_regimes: [volatile]
+required_evidence: [daily_bars, technical, risk]
+aliases: [缠论, 缠论分析]
+instructions: |
+  至少60根日线，尝试识别分型、笔及三段重叠区间，说明中枢是否可靠。仅在证据充分时讨论背驰和一二三类买卖点；无连续MACD序列或多级别行情不得断言背驰或周线共振。主观归类或存在多解时保持hold。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

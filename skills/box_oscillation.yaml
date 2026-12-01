@@ -1,0 +1,16 @@
+name: box_oscillation
+version: "1.0.0"
+display_name: 箱体震荡
+description: 箱体震荡的只读证据研究与风险评估。
+category: framework
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 70
+market_regimes: [sideways]
+required_evidence: [daily_bars, technical, risk]
+aliases: [箱体, 箱体震荡]
+instructions: |
+  至少使用60根日线，识别反复触及的支撑及阻力，两侧各至少两次确认。区分箱底企稳、箱中、箱顶及突破；结合前5日均量评估真假突破。箱宽过窄或边界不明确保持hold，不把单根K线视为有效箱体。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

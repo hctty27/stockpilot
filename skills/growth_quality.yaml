@@ -1,0 +1,16 @@
+name: growth_quality
+version: "1.0.0"
+display_name: 成长质量
+description: 成长质量的只读证据研究与风险评估。
+category: framework
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 130
+market_regimes: [trending_up, sideways]
+required_evidence: [fundamentals, market_context, technical, risk]
+aliases: [成长, 成长股, 成长质量]
+instructions: |
+  按可比报告期检查收入、归母净利润、ROE、每股经营现金流及毛利率变化，区分累计与单期，识别增收不增利及一次性扰动。结合PE/PB和趋势评估成长与估值是否匹配。不得用每股现金流直接与总利润比较，不虚构行业预测。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。
