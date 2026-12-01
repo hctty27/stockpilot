@@ -1,0 +1,16 @@
+name: wave_theory
+version: "1.0.0"
+display_name: 波浪理论
+description: 波浪理论的只读证据研究与风险评估。
+category: framework
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 200
+market_regimes: [volatile]
+required_evidence: [daily_bars, technical, risk]
+aliases: [波浪, 波浪理论, 艾略特]
+instructions: |
+  至少使用120根日线，尝试提出五浪推动与三浪调整的备选计数，检查二浪不破起点、三浪非最短、普通推动浪四浪不侵入一浪区域等约束。存在多种合理计数时明确不确定性并保持hold；不得虚构波浪级别和确定性目标。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

@@ -124,11 +124,18 @@ func buildSkillTask(r Report, skill SkillDefinition) (SkillTask, []string) {
 	for _, requirement := range skill.RequiredEvidence {
 		switch requirement {
 		case "daily_bars":
-			if len(r.Bars) < 35 {
+			minBars := 35
+			switch skill.Name {
+			case "box_oscillation", "chan_theory":
+				minBars = 60
+			case "wave_theory":
+				minBars = 120
+			}
+			if len(r.Bars) < minBars {
 				missing = append(missing, requirement)
 				continue
 			}
-			data["daily_bars"] = r.Bars[len(r.Bars)-35:]
+			data["daily_bars"] = r.Bars[len(r.Bars)-minBars:]
 			data["data_date"] = r.Bars[len(r.Bars)-1].Date
 		case "technical":
 			if r.Decision == nil || r.Decision.Technical == nil {
@@ -208,6 +215,7 @@ func runSkillReview(parent context.Context, r Report, cfg AIConfig, caller skill
 	}
 	trace.Diagnostics = append(trace.Diagnostics, registryDiagnostics...)
 	selected, routeDiagnostics := registry.Router().Select(SkillRouteRequest{
+		RequestedIDs: configuredSkillIDs(os.Getenv("AGENT_SKILL_IDS")),
 		Regime: trace.Regime,
 		MaxCount: maxSkills,
 	})
@@ -340,6 +348,17 @@ func runSkillReview(parent context.Context, r Report, cfg AIConfig, caller skill
 	})
 	trace.Synthesis = synthesizeSkillOpinions(validOpinions, len(selected), trace.Failed)
 	return trace
+}
+
+// configuredSkillIDs preserves explicit ordering and lets the registry diagnose unknown IDs.
+func configuredSkillIDs(raw string) []string {
+	var ids []string
+	for _, id := range strings.Split(raw, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func boundedSkillEnv(name string, fallback, minValue, maxValue int) int {

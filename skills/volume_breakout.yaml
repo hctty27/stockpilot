@@ -1,0 +1,16 @@
+name: volume_breakout
+version: "1.0.0"
+display_name: 放量突破
+description: 放量突破的只读证据研究与风险评估。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 190
+market_regimes: [trending_up, volatility_squeeze]
+required_evidence: [daily_bars, quant_factors, technical, risk]
+aliases: [放量突破, 突破]
+instructions: |
+  以前序20日高点或平台阻力为参考，不含当日高点。检查最新收盘突破、成交量超过此前5日均量2倍及收盘位于日内振幅上部，结合乖离和量价确认；无后续日线时不得声称突破已获次日确认。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

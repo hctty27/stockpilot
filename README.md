@@ -158,3 +158,11 @@ services:
 **指标与回测口径：** Sharpe 使用日收益率样本标准差、252交易日年化，风险无风险利率按0处理；等权基准是所选自选股区间首日开盘买入持有至末日收盘的等权平均，不是沪深300等市场指数，且不扣基准交易费用。区间结束时未平仓持仓按最后有效收盘价盯市，不强制平仓；胜率与 Profit Factor 只统计已平仓交易。Chandelier ATR 追踪防线破位作为日线策略信号，在下一有效日线开盘执行；静态 ATR 止损/2R 止盈未作为盘中委托模拟，日线 OHLC 无法还原盘中触发顺序与真实成交价。
 
 自动化验收覆盖：固定 80 根 OHLCV 黄金样本对 MA/RSI/MACD 与多因子数值做逐项断言；撮合测试覆盖 T+1、收盘信号下一开盘执行、双边滑点、原始价格涨跌停检查、前复权价格成交、跌停挂单、期末未平仓盯市和未来数据扰动。它们验证计算及代码约定，不代表真实券商成交回放或策略收益已通过样本外验证。
+
+## Skill Agent 策略库（20 种）
+
+在原有五种策略基础上新增：底部放量（`bottom_volume`）、箱体震荡（`box_oscillation`）、缠论（`chan_theory`）、龙头策略（`dragon_head`）、情绪周期（`emotion_cycle`）、事件驱动（`event_driven`）、预期重估（`expectation_repricing`）、成长质量（`growth_quality`）、热点题材（`hot_theme`）、均线金叉（`ma_golden_cross`）、动量低波复合因子（`momentum_quality`）、一阳夹三阴（`one_yang_three_yin`）、缩量回踩（`shrink_pullback`）、放量突破（`volume_breakout`）、波浪理论（`wave_theory`）。
+
+策略主题参考 [daily_stock_analysis 策略目录](https://github.com/ZhuLinsen/daily_stock_analysis/tree/main/strategies)，由 StockPilot 独立适配现有只读证据契约。内置定义是 AI 研究规则而非确定性回测策略，不宣称与上游工具、阈值或结果完全等价。缠论和箱体至少需要60根日线，波浪至少需要120根；缺少必要证据时跳过，不调用模型。
+
+默认继续按已有量化行情状态自动路由，每次最多四个 Skill；新策略优先级低于原有五种，已有匹配仍优先。设置 `AGENT_SKILL_IDS=ma_golden_cross,growth_quality,event_driven` 可显式选择（全局生效、最多 `AGENT_SKILL_MAX` 个），清空恢复自动路由。当前自动状态检测不产生 sector_hot 或 volatile，相关策略可显式选择；尚非独立实时问股工作台。配置变更后重建容器。

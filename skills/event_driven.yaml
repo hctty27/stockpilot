@@ -1,0 +1,16 @@
+name: event_driven
+version: "1.0.0"
+display_name: 事件驱动
+description: 事件驱动的只读证据研究与风险评估。
+category: event
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 110
+market_regimes: [sector_hot, volatile]
+required_evidence: [news, announcements, technical, market_context, risk]
+aliases: [事件驱动, 催化, 催化事件]
+instructions: |
+  区分业绩、政策、订单、产品、资本运作与监管事件，核实日期及公告和新闻之间的一致性。解释收入利润或估值影响、兑现周期、市场已反映程度及失效条件。传闻、过期事件或来源冲突时保持hold，不推算无证据的兑现概率。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

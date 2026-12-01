@@ -1,0 +1,16 @@
+name: expectation_repricing
+version: "1.0.0"
+display_name: 预期重估
+description: 预期重估的只读证据研究与风险评估。
+category: event
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 120
+market_regimes: [volatile, sector_hot]
+required_evidence: [news, announcements, fundamentals, market_context, technical, risk]
+aliases: [预期, 预期差, 预期重估]
+instructions: |
+  区分已披露事实与市场预期，比较业绩信息、估值及量价反应，识别预期修复、兑现或落空的可能性。没有可核实的历史预期或一致预期数据，不宣称超预期；证据不足保持hold。列明下一次验证事件。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

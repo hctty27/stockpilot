@@ -1,0 +1,16 @@
+name: one_yang_three_yin
+version: "1.0.0"
+display_name: 一阳夹三阴
+description: 一阳夹三阴的只读证据研究与风险评估。
+category: pattern
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 170
+market_regimes: [trending_up]
+required_evidence: [daily_bars, technical, risk]
+aliases: [一阳穿三阴, 一阳夹三阴]
+instructions: |
+  检查最后5根日线：首日阳线实体超过开盘价2%，中间三根小实体整理且未跌破首日开盘价、成交量萎缩，末日阳线收盘超过首日收盘。结合多头均线结构；任一核心条件不成立不确认形态。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

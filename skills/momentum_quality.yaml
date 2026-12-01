@@ -1,0 +1,16 @@
+name: momentum_quality
+version: "1.0.0"
+display_name: 动量低波复合因子
+description: 动量低波复合因子的只读证据研究与风险评估。
+category: quant
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 160
+market_regimes: [trending_up, sideways]
+required_evidence: [quant_factors, technical, risk]
+aliases: [动量因子, 低波因子, 多因子, 量化动量]
+instructions: |
+  优先使用Go计算的ROC20、ROC60、Sharpe60、HV20、60日最大回撤、VWAP、OBV和MFI。中期正动量与较低回撤、适度波动同时存在才支持正向观点；高波、过热或动量转弱应降级。60日指标缺失不得用零或短期样本替代。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

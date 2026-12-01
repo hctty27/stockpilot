@@ -1,0 +1,16 @@
+name: shrink_pullback
+version: "1.0.0"
+display_name: 缩量回踩
+description: 缩量回踩的只读证据研究与风险评估。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 180
+market_regimes: [trending_down, sideways, trending_up]
+required_evidence: [daily_bars, technical, risk]
+aliases: [缩量回踩, 回踩]
+instructions: |
+  先确认上升趋势背景，再检查回踩MA5约1%或MA10约2%、成交量低于此前5日均量70%及企稳。若多头结构已破坏或没有反弹确认，不把缩量下跌当成买点。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

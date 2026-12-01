@@ -1,0 +1,16 @@
+name: hot_theme
+version: "1.0.0"
+display_name: 热点题材
+description: 热点题材的只读证据研究与风险评估。
+category: event
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 140
+market_regimes: [sector_hot]
+required_evidence: [market_context, news, announcements, technical, risk]
+aliases: [热点, 题材, 热点题材]
+instructions: |
+  检查行业表现、可核实催化及公司业务实质关联，区分启动、扩散、分化和退潮的可能性。缺少板块成分广度不得声称扩散已确认。警惕概念炒作、澄清公告与高位放量滞涨，证据不充分保持hold。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。

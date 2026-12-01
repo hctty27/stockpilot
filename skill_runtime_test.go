@@ -43,8 +43,8 @@ instructions: |
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(registry.List()) != 5 {
-		t.Fatalf("expected 5 registered skills, got %d", len(registry.List()))
+	if len(registry.List()) != 20 {
+		t.Fatalf("expected 20 registered skills, got %d", len(registry.List()))
 	}
 	skill, ok := registry.Get("bull_trend")
 	if !ok || skill.DisplayName != "自定义趋势策略" || skill.Version != "2.0.0" {
@@ -231,4 +231,36 @@ func TestCallSkillAgentUsesScopedEvidenceAndStrictOutput(t *testing.T) {
 	if err != nil || calls.Load() != 1 || opinion.Signal != "buy" {
 		t.Fatalf("Skill call failed: %+v %v calls=%d", opinion, err, calls.Load())
 	}
+}
+
+func TestBuiltinSkillCatalogAndExplicitRouting(t *testing.T) {
+	registry, diagnostics, err := loadSkillRegistry("")
+	if err != nil || len(diagnostics) != 0 {
+		t.Fatalf("registry: %v %v", err, diagnostics)
+	}
+	ids := []string{"bottom_volume", "box_oscillation", "chan_theory", "dragon_head", "emotion_cycle", "event_driven", "expectation_repricing", "growth_quality", "hot_theme", "ma_golden_cross", "momentum_quality", "one_yang_three_yin", "shrink_pullback", "volume_breakout", "wave_theory", "bull_trend", "turtle_donchian", "bollinger_squeeze", "rsi_mean_reversion", "vcp_breakout"}
+	if len(registry.List()) != len(ids) {
+		t.Fatalf("catalog size: %d", len(registry.List()))
+	}
+	for _, id := range ids {
+		selected, diags := registry.Router().Select(SkillRouteRequest{RequestedIDs: []string{id}, MaxCount: 1})
+		if len(diags) != 0 || len(selected) != 1 || selected[0].Name != id {
+			t.Fatalf("unroutable built-in %s: %v %v", id, selected, diags)
+		}
+	}
+	t.Setenv("AGENT_SKILL_DIR", "")
+	t.Setenv("AGENT_SKILL_IDS", " ma_golden_cross, ,unknown_skill ")
+	t.Setenv("AGENT_SKILL_MAX", "4")
+	trace := runSkillReview(context.Background(), Report{}, AIConfig{}, func(context.Context, AIConfig, SkillTask) (SkillOpinion, error) {
+		t.Fatal("missing evidence must not call model")
+		return SkillOpinion{}, nil
+	})
+	if len(trace.SelectedIDs) != 1 || trace.SelectedIDs[0] != "ma_golden_cross" || trace.Failed != 1 {
+		t.Fatalf("explicit routing not applied: %+v", trace)
+	}
+	found := false
+	for _, d := range trace.Diagnostics {
+		if d.Reason == "unknown_requested_skill" { found = true }
+	}
+	if !found { t.Fatal("unknown skill diagnostic missing") }
 }

@@ -1,0 +1,16 @@
+name: ma_golden_cross
+version: "1.0.0"
+display_name: 均线金叉
+description: 均线金叉的只读证据研究与风险评估。
+category: trend
+enabled: true
+user_invocable: true
+default_active: true
+default_router: true
+default_priority: 150
+market_regimes: [trending_up, sideways]
+required_evidence: [daily_bars, technical, risk]
+aliases: [均线金叉, 金叉]
+instructions: |
+  根据连续日线比较最近三个交易日MA5与MA10、MA10与MA20的前后交叉关系，不能仅凭当前均线排列判定金叉。结合交叉日与此前5日均量、MACD和价格乖离；弱势反弹或缺少确认保持hold。
+  仅使用输入证据，注明数据日期、关键缺口及失效条件，不修改Go决策评分，不提供委托价格或仓位。
